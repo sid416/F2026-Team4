@@ -154,3 +154,49 @@ def test_the_priority_ladder_holds_whatever_the_qualities():
     assert best_other < lowest_must_see
     assert highest_must_see < lowest_kept
     assert highest_kept <= lowest_picked
+
+
+# --- rain ------------------------------------------------------------------------------
+
+RAIN = {"summary": "Rain likely", "rainy": True, "rain_probability": 85}
+DRY = {"summary": "Sunny", "rainy": False, "rain_probability": 5}
+
+
+def _rainy_trip(weather):
+    """A famous outdoor ruin, ranked last by a flat ranker, among minor indoor museums."""
+    spots = far_apart(9)
+    ruins = place("forum", 0.95, category="landmark", duration=90, lat=spots[0][0], lon=spots[0][1])
+    museums = [
+        place(f"museum-{i}", 0.3, category="museum", duration=30, lat=lat, lon=lon)
+        for i, (lat, lon) in enumerate(spots[1:])
+    ]
+    profile = deepcopy(PROFILE)
+    profile["interests"] = {"history": 1.0}
+    profile["daily_active_hours"] = 3
+    dates = sorted(weather)
+    result = schedule(
+        places=[ruins, *museums],
+        profile=profile,
+        dates=dates,
+        category_map=CATEGORIES,
+        destination=DESTINATION,
+        scorer=_flat_scorer,
+        weather=weather,
+        travel_matrix=lambda chosen: {
+            "ids": [p["id"] for p in chosen],
+            "minutes": [[0 if a is b else 10 for b in chosen] for a in chosen],
+        },
+    )
+    return {day["date"]: [item["place_id"] for item in day["items"]] for day in result["days"]}
+
+
+def test_an_outdoor_must_see_waits_for_the_dry_day():
+    plan = _rainy_trip({"2026-10-19": RAIN, "2026-10-20": DRY})
+    assert "forum" not in plan["2026-10-19"]
+    assert "forum" in plan["2026-10-20"]
+
+
+def test_an_outdoor_must_see_is_not_lost_when_no_dry_day_is_left():
+    """Rome in December: rain on the remaining days used to drop the Colosseum and Forum."""
+    plan = _rainy_trip({"2026-10-19": RAIN, "2026-10-20": RAIN})
+    assert any("forum" in stops for stops in plan.values())

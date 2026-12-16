@@ -495,7 +495,7 @@ def schedule(
             elif item.get("cost_confidence") != "known":
                 unknown_costs += 1
 
-    for day in dates:
+    for day_index, day in enumerate(dates):
         if day in kept:
             day_out = {"date": day, "items": kept[day]}
             if weather.get(day):
@@ -504,6 +504,10 @@ def schedule(
             continue
 
         rainy_today = bool((weather.get(day) or {}).get("rainy"))
+        # A dry day still to come in this trip, where an outdoor must-see can wait for.
+        dry_day_ahead = any(
+            not (weather.get(later) or {}).get("rainy") for later in dates[day_index + 1 :]
+        )
         cursor = day_start
         previous = None
         active_used = 0
@@ -581,9 +585,12 @@ def schedule(
                 serves, mix_penalty = mix_choice(place["id"], interests_today)
                 if meal:
                     mix_penalty = -MEAL_BONUS
-                # An outdoor must-see waits for a dry day; if every day is wet it competes
-                # like any other place, as before.
-                must_see_now = place["id"] in famous and not (rainy_today and is_outdoor(place))
+                # An outdoor must-see waits for a dry day when one is still to come. When none
+                # is, it goes in anyway (the rain penalty below still puts indoor stops first,
+                # and the plan says to take an umbrella), rather than being left out.
+                must_see_now = place["id"] in famous and not (
+                    rainy_today and is_outdoor(place) and dry_day_ahead
+                )
                 utility = (
                     (MUST_SEE_BASE + MUST_SEE_QUALITY_SHARE * quality if must_see_now else quality)
                     - mix_penalty

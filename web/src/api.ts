@@ -4,8 +4,12 @@ export const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000"
 
 // An API error with a readable message. `field` is set when the problem is a form field
 // the user can fix (today: an unknown or invalid destination), so the form can show the
-// message on that field instead of only in a banner.
+// message on that field instead of only in a banner. `retryable` says whether sending the
+// same request again may work: the server was unreachable (status 0), busy (429) or failed
+// (5xx). A wrong date or an unknown city won't get better by retrying.
 export class ApiError extends Error {
+  readonly retryable: boolean;
+
   constructor(
     message: string,
     readonly status: number,
@@ -13,13 +17,46 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = "ApiError";
+    this.retryable = status === 0 || status === 429 || status >= 500;
+  }
+}
+
+// Text from a crash or a network library ("HTTPSConnectionPool(host=...)", "[Errno 101]",
+// "exhausted all attempts") means nothing to a traveler. It is replaced with a plain
+// sentence; the original goes to the browser console for whoever is debugging.
+const TECHNICAL = /ConnectionPool|Errno|Traceback|exhausted all attempts|Max retries|NewConnectionError|requests\.exceptions|timed out|Exception:/i;
+
+const TRY_AGAIN_LATER = "Something went wrong on our side. Please try again in a minute.";
+
+export function plainMessage(kind: string, status: number, message: string): string {
+  if (!TECHNICAL.test(message)) return message;
+  console.error(`${kind} request failed (${status}): ${message}`);
+  // "Could not fetch 'Mara, Italy' from OpenStreetMap: ..." names the city it was loading.
+  const city = /(?:fetch|look up) '([^']+)'/.exec(message)?.[1];
+  if (city) {
+    return `We couldn't load places for ${city} right now. Try again in a minute, or pick another city.`;
+  }
+  return TRY_AGAIN_LATER;
+}
+
+const UNREACHABLE =
+  "Couldn't reach the Wanderwise server. It may be starting up (that can take a minute) or your connection dropped. Please try again.";
+
+// fetch() itself throws when the server can't be reached at all ("Failed to fetch").
+async function send(kind: string, url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    console.error(`${kind} request could not reach ${url}:`, err);
+    throw new ApiError(UNREACHABLE, 0);
   }
 }
 
 // The backend returns errors as JSON like {"detail": {"destination_errors": [...]}}.
 // Pull out the human-readable message instead of showing the raw body.
 export function readableError(kind: string, status: number, detail: string): ApiError {
-  const make = (message: string, field?: "destination") => new ApiError(message, status, field);
+  const make = (message: string, field?: "destination") =>
+    new ApiError(plainMessage(kind, status, message), status, field);
   try {
     const parsed = JSON.parse(detail) as { detail?: unknown };
     const inner = parsed.detail;
@@ -49,6 +86,11 @@ export function readableError(kind: string, status: number, detail: string): Api
   } catch {
     // Not JSON — fall through to the raw fallback below.
   }
+  // Not the backend's JSON: a crash page or a proxy's error. Say what it means instead.
+  if (status >= 500) {
+    if (detail) console.error(`${kind} request failed (${status}): ${detail}`);
+    return make(TRY_AGAIN_LATER);
+  }
   if (!detail) {
     return make(`${kind} request failed (${status})`);
   }
@@ -56,7 +98,7 @@ export function readableError(kind: string, status: number, detail: string): Api
 }
 
 export async function postPlan(req: PlanRequest): Promise<Itinerary> {
-  const resp = await fetch(`${API_BASE}/plan`, {
+  const resp = await send("Plan", `${API_BASE}/plan`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
@@ -76,7 +118,8 @@ export async function postFeedback(
   tripId: string,
   feedback: Feedback,
 ): Promise<Itinerary> {
-  const resp = await fetch(
+  const resp = await send(
+    "Feedback",
     `${API_BASE}/trips/${encodeURIComponent(tripId)}/feedback`,
     {
       method: "POST",
@@ -99,7 +142,7 @@ export interface ProfileFromText {
 }
 
 export async function postProfileFromText(text: string): Promise<ProfileFromText> {
-  const resp = await fetch(`${API_BASE}/profile/from-text`, {
+  const resp = await send("Profile", `${API_BASE}/profile/from-text`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
@@ -112,7 +155,7 @@ export async function postProfileFromText(text: string): Promise<ProfileFromText
 
 // A saved trip's latest plan (the backend keeps every planned trip, re-plans included).
 export async function getTrip(tripId: string): Promise<Itinerary> {
-  const resp = await fetch(`${API_BASE}/trips/${encodeURIComponent(tripId)}`);
+  const resp = await send("Trip", `${API_BASE}/trips/${encodeURIComponent(tripId)}`);
   if (!resp.ok) {
     if (resp.status === 404) {
       throw new ApiError("This trip couldn't be found. It may have been deleted from the planner.", 404);
@@ -147,7 +190,10 @@ export async function getSuggestions(
   if (options.replace) params.set("replace", options.replace);
   if (options.date) params.set("date", options.date);
   const query = params.toString();
-  const resp = await fetch(`${API_BASE}/trips/${encodeURIComponent(tripId)}/suggestions${query ? `?${query}` : ""}`);
+  const resp = await send(
+    "Suggestions",
+    `${API_BASE}/trips/${encodeURIComponent(tripId)}/suggestions${query ? `?${query}` : ""}`,
+  );
   if (resp.status === 404 || resp.status === 405 || resp.status === 501) {
     // A 404 that names the trip means the trip is gone; any other 404 means no endpoint.
     const text = await resp.text();

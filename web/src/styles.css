@@ -865,6 +865,15 @@ select {
   color: var(--danger-ink);
 }
 
+.error-message {
+  margin: 0;
+}
+
+.error-retry {
+  justify-self: start;
+  margin-top: var(--space-3);
+}
+
 /* ---- The plan ---- */
 
 .plan {
@@ -1279,6 +1288,21 @@ select {
 
   .layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Firefox never splits a grid item across pages: one that does not fit on the page goes
+     to the next one whole. The plan card is a single tall grid item, so Firefox printed it
+     from page 2 and left page 1 with only the header. On paper the page is one column
+     anyway, so the plan is laid out as plain blocks (Chrome prints it the same way). */
+  .layout,
+  .results,
+  .plan {
+    display: block;
+  }
+
+  .results > * + *,
+  .plan > * + * {
+    margin-top: var(--space-4);
   }
 }
 

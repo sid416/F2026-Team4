@@ -11,6 +11,7 @@ import type { RemovedPlace, SaveControl, StopChange } from "./ItineraryView";
 import { shareLink } from "./links";
 import { LoginPage } from "./LoginPage";
 import { MyTrips } from "./MyTrips";
+import { PlanError } from "./PlanError";
 import { PreferenceForm } from "./PreferenceForm";
 import { navigate, useRoute } from "./route";
 import { savedTrips } from "./savedTrips";
@@ -21,6 +22,8 @@ import type { Itinerary, PlanRequest } from "./types";
 export function App() {
   const [itinerary, setItinerary] = useState<Itinerary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The request that failed, when sending it again may work (the "Try again" button).
+  const [retryRequest, setRetryRequest] = useState<PlanRequest | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [rejected, setRejected] = useState<string[]>([]);
   const [replanning, setReplanning] = useState(false);
@@ -125,6 +128,7 @@ export function App() {
       setLastRemoved(null);
       setReplanError(null);
       setError(null);
+      setRetryRequest(null);
       setFormOpen(false);
       navigate({ page: "plan" });
     } catch (err) {
@@ -145,6 +149,7 @@ export function App() {
   async function handleSubmit(req: PlanRequest) {
     setSubmitting(true);
     setError(null);
+    setRetryRequest(null);
     setDestinationError(null);
     setPlanningFor(req.destination.name);
     // On narrow screens the results sit below the long form; bring them into view.
@@ -164,7 +169,8 @@ export function App() {
         setDestinationError({ message: err.message, seq: Date.now() });
         setFormOpen(true);
       } else {
-        setError(`Could not plan the trip: ${sentence(err)}`);
+        setError(`Could not plan the trip. ${sentence(err)}`);
+        if (err instanceof ApiError && err.retryable) setRetryRequest(req);
       }
     } finally {
       setSubmitting(false);
@@ -204,6 +210,8 @@ export function App() {
     if (!itinerary || !lastRemoved) return;
     setUndoing(true);
     setError(null);
+    // "Try again" would re-send the last plan, not this undo.
+    setRetryRequest(null);
     try {
       const feedback: Feedback = { accepted: lastRemoved.map((p) => p.id), rejected: [] };
       setItinerary(await postFeedback(itinerary.trip_id, feedback));
@@ -319,10 +327,11 @@ export function App() {
         </div>
         <div ref={resultsRef} className="results">
           {error && (
-            <div className="panel error-panel" role="alert">
-              {error}
-              {itinerary && !submitting && " Your current plan is still below."}
-            </div>
+            <PlanError
+              message={error}
+              planStillShown={Boolean(itinerary) && !submitting}
+              onRetry={retryRequest && !submitting ? () => handleSubmit(retryRequest) : undefined}
+            />
           )}
           {submitting ? (
             <PlanningMessage city={planningFor} />
