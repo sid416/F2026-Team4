@@ -17,7 +17,6 @@ original baseline.
 
 from __future__ import annotations
 
-import os
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
@@ -28,7 +27,7 @@ from pydantic import BaseModel
 
 from ai import LLM, LLMError, LLMUnavailable, ProfileExtractionError, extract_profile, get_llm
 from api.contracts import validate
-from api.trips import TripStore
+from api.trips import open_store
 from ingest.catalog import CityFetchFailed, CityNotAvailable
 from optimizer.scheduler import plan_itinerary
 from optimizer.suggest import suggest_for_trip
@@ -51,7 +50,8 @@ app.add_middleware(
 )
 
 _DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "wanderwise.db"
-store = TripStore(os.environ.get("WANDERWISE_DB", _DEFAULT_DB))
+# Postgres when DATABASE_URL is set (trips survive redeploys), else SQLite on disk.
+store = open_store(_DEFAULT_DB)
 
 
 class PlanRequest(BaseModel):

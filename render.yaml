@@ -36,6 +36,11 @@ services:
       # credits a day). Without it, the app falls back to the Overpass servers.
       - key: GEOAPIFY_API_KEY
         sync: false   # set the real key in the Render dashboard, never in git
+      # Where trips and share links are stored. With a Postgres URL (for example a free Neon
+      # database) they survive restarts and redeploys; without it the API falls back to
+      # SQLite in WANDERWISE_DB, which Render's free plan wipes on every restart.
+      - key: DATABASE_URL
+        sync: false   # set the real URL in the Render dashboard, never in git
 
   # ---- React/Vite frontend (static) ------------------------------------
   - type: web
