@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import uuid
 from collections import Counter
@@ -62,16 +63,49 @@ RAIN_OUTDOOR_PENALTY = 0.35
 # = about 90,000 legs).
 MAX_CANDIDATES = 300
 
+# Priorities when a day is filled, from the top: a place the traveler picked, a stop they
+# kept, a city's must-see, then everything else. A place's quality is 0-1, so each level's
+# bonus lifts it above every place of the level below, whatever the qualities (and like
+# the penalties, none of them ever breaks opening hours, the budget or the walking limit):
+#   picked   3.0 + quality  (3.0-4.0)
+#   kept     2.0 + quality  (2.0-3.0)
+#   must-see 1.5 + 0.4 * quality  (1.5-1.9: the ranker still orders must-sees among themselves)
+#   other    quality        (0.0-1.0)
+
 # Places the traveler picked themselves (swap a stop, add a place, undo a removal) arrive as
 # feedback "accepted". They must be visited whenever they fit: this bonus outweighs every
 # penalty above, so a picked place takes the first slot where it is open, reachable and
-# affordable. It still never breaks opening hours, the budget or the walking limit.
-MUST_VISIT_BONUS = 2.0
+# affordable.
+MUST_VISIT_BONUS = 3.0
 
 # A stop the traveler kept on a day that is being re-planned (they removed or swapped
 # another stop, or added a place there). It also outweighs every penalty, so it stays on
 # its day, but less than a place they just picked: if the day is full, the new place wins.
-STAY_BONUS = 1.0
+STAY_BONUS = 2.0
+
+# A city's most famous sights (the Colosseum, St. Peter's, the Louvre) belong in a trip that
+# shares their interest, even when the trained ranker scores them no higher than a minor
+# fountain: its scores for well-known sights are nearly flat, and a short visit then beats
+# a long one. So a must-see starts above the best other place (1.0) and keeps a share of
+# its own quality, so the ranker still decides between two must-sees. It comes before any
+# other place, and after anything the traveler picked or kept.
+MUST_SEE_BASE = 1.5
+MUST_SEE_QUALITY_SHARE = 0.4
+# Food, drink and shops are never a must-see (same list as ingest.dedupe.VENUE_CATEGORIES).
+VENUE_CATEGORIES = {"restaurant", "cafe", "bakery", "bar", "nightclub", "shop"}
+# "Famous" is relative to the city: its top places by popularity, food, drink and shops
+# left out, and only clearly popular ones (a small town's top ten may be nothing special).
+MUST_SEE_POOL = 10
+MUST_SEE_MIN_POPULARITY = 0.6
+# At most this many per day of the trip, and in all, so a short trip is not only monuments.
+MUST_SEE_PER_DAY = 2
+MUST_SEE_MAX = 6
+# One must-see per spot: St. Peter's Square, right in front of the basilica, does not take
+# a second slot from the Vatican Museums. (It can still be planned like any other place.)
+MUST_SEE_SAME_SPOT_M = 400.0
+# Only for an interest the traveler rates at least "Some": a food lover who gave history a
+# little weight still gets the cafe first, not the palace.
+MUST_SEE_MIN_INTEREST = 0.5
 
 # Places the map tags as a landmark (often an old or listed building) that a traveler
 # cannot visit: a working jail, a police station, a hospital, a graveyard. They match history
@@ -100,6 +134,66 @@ def is_not_a_sight(place: dict[str, Any]) -> bool:
     if SIGHT_CATEGORIES.intersection(place.get("categories", [])):
         return False
     return not STILL_A_SIGHT.search(name)
+
+
+def must_see_eligible(
+    place: dict[str, Any],
+    interest_weights: dict[str, float],
+    category_map: dict[str, list[str]],
+) -> bool:
+    """True when the place serves an interest the traveler rates at least "Some"."""
+    return any(
+        float(interest_weights.get(name, 0.0)) >= MUST_SEE_MIN_INTEREST
+        for name in matched_interests(place, category_map)
+    )
+
+
+def must_sees(
+    places: list[dict[str, Any]],
+    candidate_ids: set[str],
+    popularity_of: dict[str, float],
+    days: int,
+) -> list[str]:
+    """Ids of the city's famous sights this trip should include, most famous first.
+
+    Only places that are candidates (they match an interest the traveler did not skip, and
+    were neither avoided nor removed) qualify, so a museum hater never gets the Louvre.
+    """
+    famous = sorted(
+        (
+            p
+            for p in places
+            if p["categories"]
+            and p["categories"][0] not in VENUE_CATEGORIES
+            and popularity_of.get(p["id"], 0.0) >= MUST_SEE_MIN_POPULARITY
+        ),
+        key=lambda p: (-popularity_of[p["id"]], p["id"]),
+    )[:MUST_SEE_POOL]
+    limit = min(MUST_SEE_MAX, MUST_SEE_PER_DAY * max(days, 1))
+    chosen: list[dict[str, Any]] = []
+    for place in famous:
+        if len(chosen) == limit:
+            break
+        if place["id"] not in candidate_ids:
+            continue
+        # Only a more famous neighbour takes the spot: two equally famous places next to each
+        # other both stay, rather than one being picked by its id.
+        if any(
+            popularity_of[other["id"]] > popularity_of[place["id"]]
+            and _metres(place, other) < MUST_SEE_SAME_SPOT_M
+            for other in chosen
+        ):
+            continue
+        chosen.append(place)
+    return [place["id"] for place in chosen]
+
+
+def _metres(a: dict[str, Any], b: dict[str, Any]) -> float:
+    """Straight-line distance between two places, in metres."""
+    lat1, lat2 = math.radians(a["lat"]), math.radians(b["lat"])
+    dlat, dlon = lat2 - lat1, math.radians(b["lon"] - a["lon"])
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * 6_371_000 * math.asin(math.sqrt(h))
 
 
 def _shortlist(
@@ -289,9 +383,26 @@ def schedule(
         for place in candidates
     }
 
-    picked = [place for place in candidates if place["id"] in must_visit or place["id"] in stay]
+    famous = set(
+        must_sees(
+            places,
+            {
+                place["id"]
+                for place in candidates
+                if must_see_eligible(place, interest_weights, category_map)
+            },
+            {place["id"]: float(place.get("popularity", 0.0)) for place in places},
+            len(dates),
+        )
+    )
+    picked = [
+        place
+        for place in candidates
+        if place["id"] in must_visit or place["id"] in stay or place["id"] in famous
+    ]
     candidates = _shortlist(candidates, quality_of, top_interest_of, MAX_CANDIDATES)
-    # A picked place is always considered, even when the shortlist would have cut it.
+    # A picked place or a must-see is always considered, even when the shortlist would
+    # have cut it.
     shortlisted = {place["id"] for place in candidates}
     candidates += [place for place in picked if place["id"] not in shortlisted]
 
@@ -470,8 +581,11 @@ def schedule(
                 serves, mix_penalty = mix_choice(place["id"], interests_today)
                 if meal:
                     mix_penalty = -MEAL_BONUS
+                # An outdoor must-see waits for a dry day; if every day is wet it competes
+                # like any other place, as before.
+                must_see_now = place["id"] in famous and not (rainy_today and is_outdoor(place))
                 utility = (
-                    quality
+                    (MUST_SEE_BASE + MUST_SEE_QUALITY_SHARE * quality if must_see_now else quality)
                     - mix_penalty
                     - HOURS_PENALTY.get(confidence, HOURS_PENALTY["unknown"])
                     - 0.0005 * travel
