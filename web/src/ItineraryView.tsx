@@ -317,6 +317,13 @@ export function ItineraryView({
                         <h4 className="stop-name">{name}</h4>
                         <span className="stop-interest">{interestLabel(item.reason)}</span>
                       </div>
+                      {item.reasons && item.reasons.length > 0 && (
+                        <ul className="stop-reasons" aria-label={`Why ${name} is in the plan`}>
+                          {item.reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                          ))}
+                        </ul>
+                      )}
                       {item.description && (
                         <p className="stop-description">
                           {item.description}

@@ -189,6 +189,23 @@ describe("ItineraryView", () => {
     expect(screen.getByText("Matches your interest: history")).toBeTruthy();
   });
 
+  it("lists why each stop is in the plan, in the scheduler's order", () => {
+    const reasons = ["Open until 7:30 PM", "7 min walk", "Within budget", "Fits your interest: history"];
+    renderPlan(null, {
+      itinerary: {
+        ...itinerary,
+        days: [{ ...itinerary.days[0], items: [{ ...itinerary.days[0].items[0], reasons }] }],
+      },
+    });
+    const list = screen.getByRole("list", { name: "Why Sensō-ji is in the plan" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(reasons);
+  });
+
+  it("shows no reasons for a trip saved before stops had them", () => {
+    renderPlan(null);
+    expect(screen.queryByRole("list", { name: /is in the plan/ })).toBeNull();
+  });
+
   it("does not label unverified opening hours", () => {
     renderPlan(null, {
       itinerary: {

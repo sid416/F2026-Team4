@@ -1213,6 +1213,23 @@ select {
   color: var(--ink-2);
 }
 
+/* Why the stop is in the plan, from the scheduler's data: "Open until 7:30 PM · 7 min walk · …" */
+.stop-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.stop-reasons li + li::before {
+  content: "·";
+  margin: 0 6px;
+  color: var(--ink-3);
+}
+
 .stop-meta {
   display: flex;
   flex-wrap: wrap;

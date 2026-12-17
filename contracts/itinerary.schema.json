@@ -101,6 +101,11 @@
           "description": "Where the description came from; Wikipedia text must be credited."
         },
         "reason": { "type": "string" },
+        "reasons": {
+          "type": "array",
+          "description": "Why this stop is in the plan, as short facts from the scheduler's own data (not a language model), e.g. [\"Open until 7:30 PM\", \"7 min walk\", \"Within budget\", \"Fits your interest: history\"]. Shown in this order. Optional: trips saved before it existed have none.",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "confidence": { "$ref": "#/$defs/confidence" }
       }
     },

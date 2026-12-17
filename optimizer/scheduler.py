@@ -251,6 +251,102 @@ def _open_hours(place: dict[str, Any], day: str) -> dict[str, Any]:
     return {"open_hours": [list(w) for w in windows]} if windows else {}
 
 
+# ---- Why each stop is in the plan ------------------------------------------------------
+# Short, factual reasons shown next to a stop ("Open until 7:30 PM · 7 min walk · Within
+# budget · Fits your interest: history"). Every one comes from the scheduler's own data,
+# never from a language model, so each can be checked against the stop.
+
+
+def _clock(hhmm: str) -> str:
+    """"19:30" -> "7:30 PM", the way the website shows times."""
+    hours, minutes = hhmm.split(":")
+    hour = int(hours)
+    return f"{hour % 12 or 12}:{minutes} {'AM' if hour < 12 else 'PM'}"
+
+
+def _hours_reason(item: dict[str, Any]) -> str | None:
+    """"Open until 7:30 PM" for the opening window the visit falls in. Estimated hours say
+    "Usually open until ...". None when the stop has no hours to go by."""
+    windows = item.get("open_hours")
+    if not windows:
+        return None
+    if len(windows) == 1 and windows[0][0] == "00:00" and windows[0][1] >= "23:59":
+        text = "open 24 hours"
+    else:
+        close = next((c for o, c in windows if o <= item["start"] < c), None)
+        if close is None:
+            return None
+        text = f"open until {'midnight' if close >= '23:59' else _clock(close)}"
+    if item.get("confidence") == "inferred":
+        return f"Usually {text}"
+    return text[0].upper() + text[1:]
+
+
+def _travel_reason(item: dict[str, Any]) -> str | None:
+    """"7 min walk", "20 min by transit" or "15 min drive" from the previous stop."""
+    leg = item.get("travel_from_prev") or {}
+    minutes = round(leg.get("minutes", 0))
+    mode = leg.get("mode")
+    if minutes <= 0 or mode not in ("walk", "transit", "drive"):
+        return None
+    return {
+        "walk": f"{minutes} min walk",
+        "transit": f"{minutes} min by transit",
+        "drive": f"{minutes} min drive",
+    }[mode]
+
+
+def _timing_reasons(item: dict[str, Any]) -> list[str]:
+    """The reasons that depend on the stop's times and travel. Always first in `reasons`,
+    so they can be rebuilt when street routing re-times a day."""
+    return [r for r in (_hours_reason(item), _travel_reason(item)) if r]
+
+
+def stop_reasons(
+    item: dict[str, Any],
+    served: list[str],
+    *,
+    budget_applies: bool = True,
+    indoor_in_rain: bool = False,
+    meal: str | None = None,
+    must_see: bool = False,
+    picked: bool = False,
+) -> list[str]:
+    """Why this stop is in the plan, as short facts in a fixed order: opening hours, travel,
+    price, weather, meal, interests, then must-see or picked.
+
+    `served` is the traveler's interests the place serves, strongest first.
+    """
+    reasons = _timing_reasons(item)
+    if item["cost"] == 0 and item.get("cost_confidence") == "known":
+        reasons.append("Free")
+    elif budget_applies and item["cost"] > 0:
+        # Every stop is checked against what is left of the budget before it goes in.
+        reasons.append("Within budget")
+    if indoor_in_rain:
+        reasons.append("Indoors on a rainy day")
+    if meal:
+        reasons.append(f"{meal.capitalize()} time")
+    if served:
+        noun = "interest" if len(served) == 1 else "interests"
+        reasons.append(f"Fits your {noun}: {', '.join(served[:2])}")
+    if must_see:
+        reasons.append("One of the city's must-sees")
+    elif picked:
+        reasons.append("You picked this place")
+    return reasons
+
+
+def _refresh_timing_reasons(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """After street routing re-timed a stop (`before` -> `after`), rebuild the hours and
+    travel reasons so "7 min walk" matches the walk the traveler is shown."""
+    reasons = after.get("reasons")
+    if reasons is None:
+        return
+    rest = reasons[len(_timing_reasons(before)):]
+    after["reasons"] = _timing_reasons(after) + rest
+
+
 def schedule(
     places: list[dict[str, Any]],
     profile: dict[str, Any],
@@ -652,7 +748,7 @@ def schedule(
             else:
                 walked = 0
 
-            items.append({
+            item = {
                 "place_id": place["id"],
                 "name": place["name"],
                 # Where the stop is, for the day map (and "open in Maps" links).
@@ -674,7 +770,17 @@ def schedule(
                 ),
                 "confidence": confidence,
                 **_open_hours(place, day),
-            })
+            }
+            item["reasons"] = stop_reasons(
+                item,
+                sorted(serves_of[place["id"]], key=lambda name: (-positive[name], name)),
+                budget_applies=budget_applies,
+                indoor_in_rain=rainy_today and not is_outdoor(place),
+                meal=meal,
+                must_see=place["id"] in famous,
+                picked=place["id"] in must_visit,
+            )
+            items.append(item)
 
             used.add(place["id"])
             interests_today[serves] += 1
@@ -851,6 +957,27 @@ def schedule(
     }
 
 
+def route_with_reasons(
+    itinerary: dict[str, Any],
+    places_by_id: dict[str, dict[str, Any]],
+    profile: dict[str, Any],
+    table: Any = None,
+) -> dict[str, Any]:
+    """optimizer.routing.route_itinerary, then the reasons of every re-timed day rebuilt so
+    "7 min walk" and "Open until ..." match the routed times. `table` is for tests."""
+    from optimizer.routing import route_itinerary
+
+    before = [day["items"] for day in itinerary["days"]]
+    route_itinerary(itinerary, places_by_id, profile, table=table)
+    # Routing replaces a re-timed day's items with new ones (and leaves the old ones as
+    # they were), so a day whose list is new is one whose times may have changed.
+    for old_items, day in zip(before, itinerary["days"], strict=True):
+        if day["items"] is not old_items:
+            for old, new in zip(old_items, day["items"], strict=True):
+                _refresh_timing_reasons(old, new)
+    return itinerary
+
+
 def plan_itinerary(
     profile: dict[str, Any],
     destination: dict[str, Any],
@@ -871,7 +998,6 @@ def plan_itinerary(
     """
     from api.contracts import load_categories
     from ingest.catalog import description_of, load_city, travel_legs, trip_weather
-    from optimizer.routing import route_itinerary
     from ranker.model import get_scorer
 
     # No silent default: a request without a city name is refused, never planned in Lisbon.
@@ -913,7 +1039,7 @@ def plan_itinerary(
 
     # Real walking times for the legs the plan uses (OSRM, one request per day). A day keeps
     # its estimates when routing is unavailable or a stop would no longer fit (TS-09).
-    route_itinerary(itinerary, {place["id"]: place for place in city_data.places}, profile)
+    route_with_reasons(itinerary, {place["id"]: place for place in city_data.places}, profile)
 
     # What each stop is, from the Data team: a Wikipedia intro for famous places, a line
     # from OpenStreetMap for the rest. Cities saved before descriptions existed have none.

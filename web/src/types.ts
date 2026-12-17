@@ -42,6 +42,10 @@ export interface ItineraryItem {
   // When the place is open on the visit's day, as [open, close] pairs.
   open_hours?: [string, string][];
   reason: string;
+  // Why the stop is in the plan, as short facts from the scheduler's data:
+  // ["Open until 7:30 PM", "7 min walk", "Within budget", "Fits your interest: history"].
+  // Trips saved before this existed have none.
+  reasons?: string[];
   confidence: Confidence;
   // Not in the contract yet: where the place is, for the day map. No coordinates, no map.
   lat?: number;
