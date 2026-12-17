@@ -32,7 +32,9 @@ def get_scorer() -> Callable[..., float] | None:
 
     def score(place: dict, profile: dict, context: dict | None = None) -> float:
         features = [extract_features(place, profile, context)]
-        base_score = float(booster.predict(features)[0])
+        # One thread: scoring one place is tiny, and on a server limited to a slice of a CPU
+        # (Render's free plan) LightGBM's default of one thread per core made a plan take ~50 s.
+        base_score = float(booster.predict(features, num_threads=1)[0])
 
         return enhanced_score(base_score, place, profile)
 
