@@ -49,10 +49,10 @@ services:
     buildCommand: cd web && npm ci && npm run build
     staticPublishPath: web/dist
     envVars:
-      # Full URL of the backend above. Render appended "-97zn" to the API's
+      # Full URL of the backend above. Render appended "-vul6" to the API's
       # name, so this must match that exact host.
       - key: VITE_API_BASE
-        value: https://wanderwise-api-97zn.onrender.com
+        value: https://wanderwise-api-vul6.onrender.com
     routes:
       - type: rewrite
         source: /*
