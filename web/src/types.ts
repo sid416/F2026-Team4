@@ -43,7 +43,7 @@ export interface ItineraryItem {
   open_hours?: [string, string][];
   reason: string;
   // Why the stop is in the plan, as short facts from the scheduler's data:
-  // ["Open until 7:30 PM", "7 min walk", "Within budget", "Fits your interest: history"].
+  // ["Open until 7:30 PM", "Within budget", "One of the city's must-sees"].
   // Trips saved before this existed have none.
   reasons?: string[];
   confidence: Confidence;
