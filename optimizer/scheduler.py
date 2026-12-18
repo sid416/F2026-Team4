@@ -252,9 +252,10 @@ def _open_hours(place: dict[str, Any], day: str) -> dict[str, Any]:
 
 
 # ---- Why each stop is in the plan ------------------------------------------------------
-# Short, factual reasons shown next to a stop ("Open until 7:30 PM · 7 min walk · Within
-# budget · Fits your interest: history"). Every one comes from the scheduler's own data,
-# never from a language model, so each can be checked against the stop.
+# Short, factual reasons shown next to a stop ("Open until 7:30 PM · Within budget · One
+# of the city's must-sees"). Every one comes from the scheduler's own data, never from a
+# language model, so each can be checked against the stop. Travel and interests are left
+# out: the stop already shows both.
 
 
 def _clock(hhmm: str) -> str:
@@ -282,29 +283,8 @@ def _hours_reason(item: dict[str, Any]) -> str | None:
     return text[0].upper() + text[1:]
 
 
-def _travel_reason(item: dict[str, Any]) -> str | None:
-    """"7 min walk", "20 min by transit" or "15 min drive" from the previous stop."""
-    leg = item.get("travel_from_prev") or {}
-    minutes = round(leg.get("minutes", 0))
-    mode = leg.get("mode")
-    if minutes <= 0 or mode not in ("walk", "transit", "drive"):
-        return None
-    return {
-        "walk": f"{minutes} min walk",
-        "transit": f"{minutes} min by transit",
-        "drive": f"{minutes} min drive",
-    }[mode]
-
-
-def _timing_reasons(item: dict[str, Any]) -> list[str]:
-    """The reasons that depend on the stop's times and travel. Always first in `reasons`,
-    so they can be rebuilt when street routing re-times a day."""
-    return [r for r in (_hours_reason(item), _travel_reason(item)) if r]
-
-
 def stop_reasons(
     item: dict[str, Any],
-    served: list[str],
     *,
     budget_applies: bool = True,
     indoor_in_rain: bool = False,
@@ -312,12 +292,13 @@ def stop_reasons(
     must_see: bool = False,
     picked: bool = False,
 ) -> list[str]:
-    """Why this stop is in the plan, as short facts in a fixed order: opening hours, travel,
-    price, weather, meal, interests, then must-see or picked.
+    """Why this stop is in the plan, as short facts in a fixed order: opening hours,
+    price, weather, meal, then must-see or picked.
 
-    `served` is the traveler's interests the place serves, strongest first.
+    The hours always come first, so they can be rebuilt when street routing re-times a day.
     """
-    reasons = _timing_reasons(item)
+    hours = _hours_reason(item)
+    reasons = [hours] if hours else []
     if item["cost"] == 0 and item.get("cost_confidence") == "known":
         reasons.append("Free")
     elif budget_applies and item["cost"] > 0:
@@ -327,9 +308,6 @@ def stop_reasons(
         reasons.append("Indoors on a rainy day")
     if meal:
         reasons.append(f"{meal.capitalize()} time")
-    if served:
-        noun = "interest" if len(served) == 1 else "interests"
-        reasons.append(f"Fits your {noun}: {', '.join(served[:2])}")
     if must_see:
         reasons.append("One of the city's must-sees")
     elif picked:
@@ -337,14 +315,15 @@ def stop_reasons(
     return reasons
 
 
-def _refresh_timing_reasons(before: dict[str, Any], after: dict[str, Any]) -> None:
-    """After street routing re-timed a stop (`before` -> `after`), rebuild the hours and
-    travel reasons so "7 min walk" matches the walk the traveler is shown."""
+def _refresh_hours_reason(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """After street routing re-timed a stop (`before` -> `after`), rebuild the hours
+    reason so "Open until ..." names the window the new visit time falls in."""
     reasons = after.get("reasons")
     if reasons is None:
         return
-    rest = reasons[len(_timing_reasons(before)):]
-    after["reasons"] = _timing_reasons(after) + rest
+    rest = reasons[1:] if _hours_reason(before) else reasons
+    hours = _hours_reason(after)
+    after["reasons"] = ([hours] if hours else []) + rest
 
 
 def schedule(
@@ -773,7 +752,6 @@ def schedule(
             }
             item["reasons"] = stop_reasons(
                 item,
-                sorted(serves_of[place["id"]], key=lambda name: (-positive[name], name)),
                 budget_applies=budget_applies,
                 indoor_in_rain=rainy_today and not is_outdoor(place),
                 meal=meal,
@@ -963,8 +941,8 @@ def route_with_reasons(
     profile: dict[str, Any],
     table: Any = None,
 ) -> dict[str, Any]:
-    """optimizer.routing.route_itinerary, then the reasons of every re-timed day rebuilt so
-    "7 min walk" and "Open until ..." match the routed times. `table` is for tests."""
+    """optimizer.routing.route_itinerary, then the hours reason of every re-timed day
+    rebuilt so "Open until ..." matches the routed times. `table` is for tests."""
     from optimizer.routing import route_itinerary
 
     before = [day["items"] for day in itinerary["days"]]
@@ -974,7 +952,7 @@ def route_with_reasons(
     for old_items, day in zip(before, itinerary["days"], strict=True):
         if day["items"] is not old_items:
             for old, new in zip(old_items, day["items"], strict=True):
-                _refresh_timing_reasons(old, new)
+                _refresh_hours_reason(old, new)
     return itinerary
 
 

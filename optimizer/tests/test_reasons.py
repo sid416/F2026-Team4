@@ -1,10 +1,10 @@
-"""Task #14: the short, factual reasons next to each stop ("Open until 7:30 PM · 7 min walk ·
-Within budget · Fits your interest: history"), built from the scheduler's own data."""
+"""Task #14: the short, factual reasons next to each stop ("Open until 7:30 PM · Within
+budget · One of the city's must-sees"), built from the scheduler's own data."""
 
 from copy import deepcopy
 
 from api.contracts import validate
-from optimizer.scheduler import route_with_reasons, schedule, stop_reasons
+from optimizer.scheduler import _refresh_hours_reason, route_with_reasons, schedule, stop_reasons
 from optimizer.tests.test_scheduler import DESTINATION, MAP, PROFILE, make_place
 
 MONDAY = "2026-10-19"
@@ -36,16 +36,14 @@ def stops(result):
     return [item for day in result["days"] for item in day["items"]]
 
 
-def test_reasons_name_hours_walk_budget_and_interest():
+def test_reasons_name_hours_and_budget_but_not_travel_or_interests():
     result = run([place("a"), place("b")], matrix=WALK_7)
 
     first, second = stops(result)
-    assert first["reasons"] == [
-        "Open until 6:00 PM", "Within budget", "Fits your interest: history",
-    ]
-    assert second["reasons"] == [
-        "Open until 6:00 PM", "7 min walk", "Within budget", "Fits your interest: history",
-    ]
+    # The stop already shows its travel and interest, so the reasons don't repeat them.
+    assert second["travel_from_prev"]["minutes"] == 7
+    assert first["reasons"] == ["Open until 6:00 PM", "Within budget"]
+    assert second["reasons"] == ["Open until 6:00 PM", "Within budget"]
     assert validate("itinerary", result) == []
 
 
@@ -68,7 +66,7 @@ def test_the_open_window_the_visit_falls_in_is_named():
     item = {"start": "15:00", "cost": 0, "confidence": "known",
             "open_hours": split["mon"], "travel_from_prev": {"minutes": 0, "mode": "none"}}
 
-    assert stop_reasons(item, [])[0] == "Open until 6:00 PM"
+    assert stop_reasons(item)[0] == "Open until 6:00 PM"
 
 
 def test_no_hours_reason_when_the_hours_are_unknown():
@@ -78,22 +76,18 @@ def test_no_hours_reason_when_the_hours_are_unknown():
     assert not stops(result)[0]["reasons"][0].lower().startswith(("open", "usually"))
 
 
-def test_two_strongest_interests_and_must_see():
+def test_must_see():
     result = run([place("church", "church", popularity=0.9)],
                  interests={"history": 0.8, "architecture": 0.9})
 
-    reasons = stops(result)[0]["reasons"]
-    assert "Fits your interests: architecture, history" in reasons
-    assert reasons[-1] == "One of the city's must-sees"
+    assert stops(result)[0]["reasons"][-1] == "One of the city's must-sees"
 
 
 def test_a_place_the_traveler_picked_says_so():
     # A park matches none of this traveler's interests: it is only in because they picked it.
     result = run([place("park", "park")], feedback={"accepted": ["park"], "rejected": []})
 
-    reasons = stops(result)[0]["reasons"]
-    assert reasons[-1] == "You picked this place"
-    assert not any(r.startswith("Fits your") for r in reasons)
+    assert stops(result)[0]["reasons"][-1] == "You picked this place"
 
 
 def test_indoor_stop_on_a_rainy_day():
@@ -117,7 +111,7 @@ def test_no_budget_reason_when_the_budget_was_not_applied():
     assert "Within budget" not in stops(result)[0]["reasons"]
 
 
-def test_routed_walks_update_the_walk_reason():
+def test_routed_walks_keep_the_reasons_free_of_travel():
     result = run([place("a"), place("b")], matrix=WALK_7)
     by_id = {p["id"]: p for p in (place("a"), place("b"))}
 
@@ -125,9 +119,18 @@ def test_routed_walks_update_the_walk_reason():
 
     second = stops(result)[1]
     assert second["travel_from_prev"]["minutes"] == 12
-    assert second["reasons"] == [
-        "Open until 6:00 PM", "12 min walk", "Within budget", "Fits your interest: history",
-    ]
+    assert second["reasons"] == ["Open until 6:00 PM", "Within budget"]
+
+
+def test_retimed_stop_names_the_window_it_moved_to():
+    before = {"start": "11:00", "confidence": "known",
+              "open_hours": [["09:00", "12:00"], ["14:00", "18:00"]],
+              "reasons": ["Open until 12:00 PM", "Within budget"]}
+    after = {**before, "start": "14:00"}
+
+    _refresh_hours_reason(before, after)
+
+    assert after["reasons"] == ["Open until 6:00 PM", "Within budget"]
 
 
 def test_reasons_stay_when_routing_is_unavailable():
