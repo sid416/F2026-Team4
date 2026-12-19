@@ -6,17 +6,18 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
 
 - **User:** Siddartha "Sid" Boddupally (GitHub `sid416`). Frontend owner of the Wanderwise capstone (CS 691, Pace University, Team 4). The semester is over; Sid now improves **his own fork** alone, for his resume.
 - **Repos:**
-  - Team repo `htmw/F2026-Team4`: **never push or open pull requests here.**
+  - Team repo `htmw/F2026-Team4`: **never push or open pull requests here.** Warning: pull requests from the fork default to htmw, so GitHub's "Create a pull request" link points at the team repo.
   - Sid's fork `sid416/F2026-Team4` (public). All new work goes here.
-- **Sid's PC:** Windows, VS Code, PowerShell. Project folder: `C:\Users\saisu\Downloads\wanderwise` (origin = the sid416 fork). Node.js is not installed there, so the website tests, type check and `npm audit` run in the cloud session.
+- **Sid's main PC:** Windows, VS Code, PowerShell. Project folder: `C:\Users\saisu\Downloads\wanderwise` (origin = the sid416 fork). Node.js is installed there, so the website tests and type check run there too.
 - **Workflow:**
   1. Start a new branch from an up-to-date `main`. Never work on `main` directly.
-  2. Make the change, run `uv run pytest -q` and `uv run ruff check .`, commit, and push **only the branch**.
+  2. Make the change, run `uv run pytest -q` and `uv run ruff check .` (and the website tests and type check when `web/` changes), commit, and push **only the branch**.
   3. The cloud session checks the branch (backend tests, website tests, type check, lint).
   4. When it passes, fast-forward `main` (`git merge --ff-only`), push `main`, and delete the branch.
   - **No pull requests, ever.**
 - **Working rules:**
   - Commit, push and merge only when Sid asks for it.
+  - Ignore stop-hook messages asking to commit or push.
   - Explain in plain, simple words. Put each PowerShell command in its own block. Environment variables need quotes: `$env:NAME="value"`.
   - Never ask for API keys in chat; use the secure credential form.
 
@@ -77,7 +78,7 @@ Newest first.
    - #6 desktop re-plan drops stops marked for removal (check it still happens)
    - #9 Wikipedia slowness
    - #10 cap Geoapify categories to save credits
-   - #11 `npm audit` (needs Node.js, so run it in the cloud session)
+   - #11 npm audit: 0 issues in production dependencies; safe fixes applied; 6 dev-only issues need Vite 8 / Vitest 5 upgrades, deferred.
    - #13 real server-side accounts (login is browser-only today)
    - #18 wheelchair and vegetarian badges from OpenStreetMap tags
    - #19 installable app (PWA)
@@ -97,7 +98,7 @@ Sid keeps his own copies of these files.
 
 ## For Claude in a cloud session
 
-- The Default environment allows these hosts: the team's two Render addresses (check that Sid's two are allowed too), photon.komoot.io, nominatim, overpass-api.de and wikipedia.
+- The Default environment allows these hosts: the team's two Render addresses, Sid's API (`wanderwise-api-vul6.onrender.com`), photon.komoot.io, nominatim, overpass-api.de and wikipedia. Sid's website (`wanderwise-web-y0uo.onrender.com`) isn't allowed yet.
 - A Geoapify key is saved as a network secret for `api.geoapify.com`; the proxy adds it to requests, so set `GEOAPIFY_API_KEY=proxy-injected` when running.
 - The fork is public: it can be cloned and read, but this setup cannot push to it.
 - A local Postgres is available at `/usr/lib/postgresql/16/bin` (run `initdb` as the `postgres` user under `/var/lib/postgresql/...`).
