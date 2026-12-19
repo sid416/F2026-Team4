@@ -4,5 +4,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173 },
-  test: { environment: "node" },
+  // e2e/ belongs to Playwright (npm run e2e).
+  test: { environment: "node", include: ["src/**/*.test.{ts,tsx}"] },
 });

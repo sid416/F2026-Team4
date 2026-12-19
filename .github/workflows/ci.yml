@@ -1,5 +1,5 @@
-# CI — runs on every push and PR. This is what keeps `main` green: a red check
-# blocks the merge, so nobody has to police the branch by hand.
+# CI — runs on every push to any branch, and on PRs. This is what keeps `main` green: a
+# branch is merged only when its run is green.
 #
 # It does nothing until this file lands in the instructor's GitHub repo. Once it's
 # there, turn on branch protection for `main` (see CONTRIBUTING.md) so a passing
@@ -8,7 +8,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -62,3 +61,36 @@ jobs:
         run: cd web && npm run typecheck
       - name: Test
         run: cd web && npm run test
+
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python deps
+        run: uv sync
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install web deps
+        run: cd web && npm ci
+      - name: Install Chromium
+        run: cd web && npx playwright install --with-deps chromium
+      # Playwright starts the API and the website itself (web/playwright.config.ts).
+      - name: Test
+        run: cd web && npm run e2e
+      # Traces exist only for failed tests. Open one with: npx playwright show-trace trace.zip
+      - name: Keep traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: web/test-results/
+          if-no-files-found: ignore

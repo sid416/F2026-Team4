@@ -12,8 +12,8 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
 - **Workflow:**
   1. Start a new branch from an up-to-date `main`. Never work on `main` directly.
   2. Make the change, run `uv run pytest -q` and `uv run ruff check .` (and the website tests and type check when `web/` changes), commit, and push **only the branch**.
-  3. The cloud session checks the branch (backend tests, website tests, type check, lint).
-  4. When it passes, fast-forward `main` (`git merge --ff-only`), push `main`, and delete the branch.
+  3. GitHub Actions runs on every push to any branch (`.github/workflows/ci.yml`: backend tests and lint, website tests and type check, end-to-end tests). The cloud session can check the branch too.
+  4. **Merge a branch only when its GitHub Actions run is green.** Then fast-forward `main` (`git merge --ff-only`), push `main`, and delete the branch.
   - **No pull requests, ever.**
 - **Working rules:**
   - Commit, push and merge only when Sid asks for it.
@@ -34,15 +34,17 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
   - API: `uv run uvicorn api.main:app --reload --port 8000`
   - Website: `cd web; npm install; npm run dev` → http://localhost:5173
 - **Tests:**
-  - Backend: `uv run pytest -q` (583 pass; 5 Postgres-only tests skip without a database).
+  - Backend: `uv run pytest -q` (627 pass; 5 Postgres-only tests skip without a database).
   - Frontend: `cd web; npx vitest run` (129 pass). Type check: `npm run typecheck`. Lint: `uv run ruff check .`
+  - End to end: `cd web; npm run e2e` (5 pass). First time only: `npx playwright install chromium`. It starts its own API and website on ports 8010 and 5183 with a temporary database, plans Rome, and needs no outside network. A failed test leaves a trace in `web/test-results/`; don't pass `--trace`, it overrides that setting.
 
-## State of the fork (main = `b479cc7`)
+## State of the fork (main = `58a7436`)
 
 Newest first.
 
 | Commit | What |
 |---|---|
+| `58a7436` | #16: measured comparison of Wanderwise and a plain LLM plan across 8 cities, in `docs/comparison.md`. Run it with `uv run python -m optimizer.compare_llm`; the answers are saved, so it needs no key |
 | `edddb26` | No more long empty afternoons: without `daily_active_hours`, active time is a share of the day by pace (`daily_active_minutes` in `optimizer/constraints.py`, `RELAXED_DAY_SHARE` 0.8). The form no longer sends 8; trips saved with 8 keep it |
 | `f1f23cd` | Paid sights are no longer guessed to be free or open all day: estimated hours become 10:00-18:00, and Tour Eiffel and View from the Shard are listed by id (`_PAID_TOWERS` in `ingest/to_place.py`), because saved cities keep no OpenStreetMap tags |
 | `365b9e3` | Reason examples in the contract and website comments match the shorter reasons |
@@ -71,10 +73,8 @@ Newest first.
 
 ## To do (recommended order)
 
-1. **#15** Playwright end-to-end tests in CI.
-2. **#16** "Better than ChatGPT" comparison (closed places, budget, walking, must-sees).
-3. **#17** Chat to edit a trip ("day 2 is too tiring") using Groq tool calling.
-4. Smaller items:
+1. **#17** Chat to edit a trip ("day 2 is too tiring") using Groq tool calling.
+2. Smaller items:
    - Missing famous places in saved data (Central Park, the Met, MoMA, Casa Batlló, Meiji Shrine)
    - #6 desktop re-plan drops stops marked for removal (check it still happens)
    - #9 Wikipedia slowness
