@@ -3,7 +3,10 @@
 
 from copy import deepcopy
 
+import pytest
+
 from api.contracts import validate
+from optimizer.constraints import daily_active_minutes, to_minutes
 from optimizer.scheduler import is_not_a_sight, schedule
 
 HOURS = {
@@ -808,3 +811,46 @@ def test_a_stop_pushed_out_by_a_picked_place_is_named():
 
     assert _ids(result) == ["picked"]
     assert any("make room" in w and "Place was-there" in w for w in result["warnings"])
+
+
+# ---- task #7: no long empty afternoon before dinner ------------------------------------
+
+
+def _long_day_profile(**changes):
+    profile = {**LONG_DAY, "day_start": "09:30", "day_end": "22:00", "pace": 0.5, **changes}
+    if "daily_active_hours" not in changes:
+        del profile["daily_active_hours"]
+    return profile
+
+
+@pytest.mark.parametrize(("changes", "minutes"), [
+    ({"pace": 0.0}, 600),  # 80% of 12.5 hours
+    ({"pace": 0.5}, 675),
+    ({"pace": 1.0}, 750),  # the whole day
+    ({"pace": 0.5, "daily_active_hours": 8}, 480),  # a number is always respected
+    ({"pace": 0.5, "daily_active_hours": 6}, 360),
+    ({"pace": 0.0, "day_end": "18:30"}, 480),  # never below 8 hours...
+    ({"pace": 0.0, "day_end": "15:30"}, 360),  # ...unless the day is shorter
+])
+def test_active_time_follows_day_length_and_pace(changes, minutes):
+    assert daily_active_minutes(_long_day_profile(**changes)) == minutes
+
+
+def test_the_afternoon_is_filled_until_dinner():
+    places = [place_of(f"m{i}", "museum") for i in range(12)]
+    places += [place_of(f"r{i}", "restaurant", duration=75) for i in range(3)]
+    result = schedule(
+        places=places,
+        profile=_long_day_profile(interests={"history": 1.0, "food": 1.0}),
+        dates=["2026-10-19"],
+        category_map=MAP,
+        destination=DESTINATION,
+    )
+
+    items = _items(result)
+    gaps = [
+        to_minutes(after["start"]) - to_minutes(before["end"])
+        for before, after in zip(items, items[1:], strict=False)
+    ]
+    assert any(i["start"] >= "19:00" and i["place_id"].startswith("r") for i in items)
+    assert max(gaps) <= 120, "free time, travel and rest between two stops"

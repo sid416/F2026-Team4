@@ -192,7 +192,6 @@ export function PreferenceForm({ onSubmit, submitting, destinationError }: Props
       interests: { ...interests },
       pace,
       max_walk_minutes: Number(maxWalk),
-      daily_active_hours: 8,
       day_start: dayStart,
       day_end: dayEnd,
       budget: { total: Number(budget), currency },

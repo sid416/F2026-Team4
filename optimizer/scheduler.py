@@ -14,6 +14,7 @@ from typing import Any
 
 from optimizer.constraints import (
     budget_allows,
+    daily_active_minutes,
     date_range,
     rest_minutes,
     to_hhmm,
@@ -385,14 +386,7 @@ def schedule(
     if day_end <= day_start:
         raise ValueError("day_end must be after day_start")
 
-    active_minutes = round(
-        float(
-            profile.get(
-                "daily_active_hours",
-                (day_end - day_start) / 60,
-            )
-        ) * 60
-    )
+    active_minutes = daily_active_minutes(profile)
 
     budget = float(profile["budget"]["total"])
     budget_currency = profile["budget"]["currency"]

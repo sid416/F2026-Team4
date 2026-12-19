@@ -129,3 +129,22 @@ def rest_minutes(pace: float) -> int:
     """A relaxed traveler gets more breathing room after each stop; a packed one none."""
     pace = max(0.0, min(1.0, pace))
     return round(MAX_REST_MINUTES * (1.0 - pace))
+
+
+# Active time (visits, travel and rests) when the traveler did not ask for a number of
+# hours: a share of the day between day_start and day_end. A packed traveler (pace 1) uses
+# all of it, a fully relaxed one this share. Never below 8 hours, unless the day is shorter.
+RELAXED_DAY_SHARE = 0.8
+MIN_ACTIVE_MINUTES = 8 * 60
+
+
+def daily_active_minutes(profile: dict[str, Any]) -> int:
+    """Minutes of a day the plan may fill: what the traveler asked for, else from the length
+    of their day and their pace."""
+    asked = profile.get("daily_active_hours")
+    if asked is not None:
+        return round(float(asked) * 60)
+    window = to_minutes(profile["day_end"]) - to_minutes(profile["day_start"])
+    pace = max(0.0, min(1.0, float(profile["pace"])))
+    share = RELAXED_DAY_SHARE + (1.0 - RELAXED_DAY_SHARE) * pace
+    return min(window, max(MIN_ACTIVE_MINUTES, round(window * share)))

@@ -26,7 +26,13 @@ from typing import Any
 
 import requests
 
-from optimizer.constraints import rest_minutes, to_hhmm, to_minutes, visit_in_windows
+from optimizer.constraints import (
+    daily_active_minutes,
+    rest_minutes,
+    to_hhmm,
+    to_minutes,
+    visit_in_windows,
+)
 from optimizer.travel import distance_km
 
 DEFAULT_OSRM_URL = "https://routing.openstreetmap.de/routed-foot"
@@ -145,10 +151,8 @@ def route_itinerary(
 
     walk_limit = int(profile["max_walk_minutes"])
     rest = rest_minutes(float(profile["pace"]))
-    day_start, day_end = to_minutes(profile["day_start"]), to_minutes(profile["day_end"])
-    active_minutes = round(
-        float(profile.get("daily_active_hours", (day_end - day_start) / 60)) * 60
-    )
+    day_end = to_minutes(profile["day_end"])
+    active_minutes = daily_active_minutes(profile)
 
     all_walks_routed = True
     server_failed = False

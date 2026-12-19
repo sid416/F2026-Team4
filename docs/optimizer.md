@@ -95,8 +95,10 @@ keeps those that still fit:
 - **at the right time of day** (`TIME_WINDOWS`): a restaurant may only start 12:00-14:30 or
   19:00-21:30, a bar from 18:00, a nightclub from 21:00. This applies to places that are only
   these categories, so a market with bars is not limited;
-- **within the day's active time** (`daily_active_hours`). When the day runs to 20:00 or
-  later, 150 minutes are kept for the evening (`EVENING_RESERVE`), so daytime stops cannot use
+- **within the day's active time** (`daily_active_minutes`): `daily_active_hours` when the
+  traveler set it, otherwise a share of the day between `day_start` and `day_end`, from 80% for
+  a fully relaxed traveler to all of it for a packed one, and at least 8 hours when the day is
+  that long. When the day runs to 20:00 or later, 150 minutes are kept for the evening (`EVENING_RESERVE`), so daytime stops cannot use
   up the time for dinner or a bar;
 - **one lunch and one dinner** at most a day.
 
