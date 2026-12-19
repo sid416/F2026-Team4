@@ -9,7 +9,7 @@ interface Props {
   // The plan on screen. Undo is offered only while it is still the one the chat made.
   itinerary: Itinerary;
   onPlan: (version: TripVersion) => void;
-  send?: (tripId: string, message: string) => Promise<ChatReply>;
+  send?: (tripId: string, message: string, earlier?: string) => Promise<ChatReply>;
   undo?: (tripId: string, changeId: string) => Promise<TripVersion>;
 }
 
@@ -33,6 +33,8 @@ export function TripChat({ itinerary, onPlan, send = postChat, undo = postUndo }
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"send" | "undo" | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  // What the traveler wrote before the assistant asked something; it goes with the answer.
+  const [earlier, setEarlier] = useState("");
 
   // A newer change (a swap, a re-plan) makes the last message and its Undo out of date.
   const shown = result?.kind === "changed" && result.plan !== itinerary ? null : result;
@@ -48,13 +50,17 @@ export function TripChat({ itinerary, onPlan, send = postChat, undo = postUndo }
     setBusy("send");
     setResult(null);
     try {
-      const reply = await send(itinerary.trip_id, message);
+      const reply = await send(itinerary.trip_id, message, earlier);
+      // "Less walking" + "10 minutes": the last words matter most when it gets long.
+      const asked = reply.status === "question";
+      setEarlier(asked ? `${earlier} ${message}`.trim().slice(-MAX_MESSAGE) : "");
       if (reply.status === "changed") {
         onPlan({ itinerary: reply.itinerary, profile: reply.profile });
         setResult({ kind: "changed", text: reply.message, changeId: reply.change_id, plan: reply.itinerary });
         setText("");
       } else {
         setResult({ kind: "info", text: reply.message });
+        if (asked) setText("");
       }
     } catch (err) {
       setResult({ kind: "error", text: messageFor(err) });
@@ -82,9 +88,10 @@ export function TripChat({ itinerary, onPlan, send = postChat, undo = postUndo }
       </h3>
       <form className="trip-chat-form" onSubmit={handleSubmit}>
         <label htmlFor="trip-chat-text" className="field-hint">
-          Say one thing to change, for example: "Day 2 is too tiring" or "Remove" and the name of a stop.
+          Say one thing to change, for example: "Day 2 is too tiring", "Add a museum on day 1" or "Walk at most 10
+          minutes".
         </label>
-        <div className="trip-chat-row">
+        <div className="field trip-chat-row">
           <input
             id="trip-chat-text"
             type="text"

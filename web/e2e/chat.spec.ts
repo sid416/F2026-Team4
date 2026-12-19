@@ -36,6 +36,16 @@ test("make a day lighter by chat, keep it light, and undo it", async ({ page }) 
   await expect(button(page, "Undo this change")).toHaveCount(0);
 });
 
+test("answer a question, and the new setting shows in the trip form", async ({ page }) => {
+  await planTrip(page);
+  const chat = await say(page, "Less walking please");
+  await expect(chat.getByRole("status")).toContainText("What should it be?");
+
+  await say(page, "10 minutes");
+  await expect(chat.getByRole("status")).toContainText("Longest walk between stops 20 min → 10 min.");
+  await expect(page.getByText("10 minutes between stops")).toBeVisible(); // the form's Review step
+});
+
 test("a message that isn't a change leaves the trip alone", async ({ page }) => {
   await planTrip(page);
   const day1 = await stopNames(page, 1);

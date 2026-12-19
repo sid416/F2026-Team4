@@ -46,6 +46,10 @@ def validate(name: str, data: Any) -> list[str]:
     return [f"{'/'.join(map(str, e.path)) or '<root>'}: {e.message}" for e in errors]
 
 
+def load_schema(name: str) -> dict[str, Any]:
+    return _load_json(CONTRACTS / f"{name}.schema.json")
+
+
 def load_categories() -> dict[str, Any]:
     return _load_json(CONTRACTS / "categories.json")
 

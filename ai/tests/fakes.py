@@ -40,9 +40,9 @@ class FakeLLM:
         return self.replies.pop(0)
 
 
-def call(name: str, **arguments: Any) -> list[ToolCall]:
+def call(tool: str, /, **arguments: Any) -> list[ToolCall]:
     """One well-formed tool call."""
-    return [ToolCall(name, json.dumps(arguments))]
+    return [ToolCall(tool, json.dumps(arguments))]
 
 
 class FakeToolLLM:

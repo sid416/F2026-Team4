@@ -18,7 +18,18 @@ import { savedTrips } from "./savedTrips";
 import { SharedTrip } from "./SharedTrip";
 import { TripChat } from "./TripChat";
 import type { SavedTrip } from "./savedTrips";
-import type { Itinerary, PlanRequest } from "./types";
+import type { Itinerary, PlanRequest, TravelerProfile } from "./types";
+
+// The settings the chat can change.
+function sameSettings(a: TravelerProfile, b: TravelerProfile): boolean {
+  return (
+    a.pace === b.pace &&
+    a.max_walk_minutes === b.max_walk_minutes &&
+    a.day_start === b.day_start &&
+    a.day_end === b.day_end &&
+    a.budget.total === b.budget.total
+  );
+}
 
 export function App() {
   const [itinerary, setItinerary] = useState<Itinerary | null>(null);
@@ -78,11 +89,11 @@ export function App() {
     };
   }, [user]);
 
-  async function saveTrip(who: User, plan: Itinerary) {
+  async function saveTrip(who: User, plan: Itinerary, request = lastRequest) {
     setSaving(true);
     setSaveError(null);
     try {
-      await savedTrips.save(who, plan, lastRequest);
+      await savedTrips.save(who, plan, request);
       setSavedIds((ids) => (ids.includes(plan.trip_id) ? ids : [...ids, plan.trip_id]));
     } catch (err) {
       setSaveError(`Couldn't save the trip: ${sentence(err)}`);
@@ -245,10 +256,18 @@ export function App() {
     );
   }
 
+  // The settings the form should show after the chat changed one of them.
+  const [changedProfile, setChangedProfile] = useState<TravelerProfile | null>(null);
+
   // A plan the chat made, or the one its Undo brought back.
   function showChatPlan({ itinerary: plan, profile }: TripVersion) {
     // The traveler may have opened another trip while this one was being changed.
     setItinerary((current) => (current?.trip_id === plan.trip_id ? plan : current));
+    if (lastRequest && !sameSettings(lastRequest.profile, profile)) {
+      setChangedProfile(profile);
+      // A trip in "My trips" keeps its settings too.
+      if (user && savedIds.includes(plan.trip_id)) void saveTrip(user, plan, { ...lastRequest, profile });
+    }
     setLastRequest((request) => request && { ...request, profile });
     const stops = new Set(plan.days.flatMap((day) => day.items.map((item) => item.place_id)));
     setRejected((ids) => ids.filter((id) => stops.has(id)));
@@ -348,6 +367,7 @@ export function App() {
             onSubmit={handleSubmit}
             submitting={submitting}
             destinationError={destinationError}
+            changedProfile={changedProfile}
           />
         </div>
         <div ref={resultsRef} className="results">

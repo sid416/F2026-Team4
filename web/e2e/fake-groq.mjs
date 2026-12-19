@@ -5,11 +5,15 @@ import { createServer } from "node:http";
 const PORT = 8011;
 
 // The dates and stops the API offers come from the request, as they do for a real model.
-function choose({ message, days }) {
+function choose({ message, earlier = "", days }) {
   const day = days.find((d) => message.toLowerCase().includes(`day ${d.day}`));
   if (day && /tiring/i.test(message)) return ["lighten_day", { date: day.date }];
   const stop = days.flatMap((d) => d.stops).find((s) => message.includes(s.name));
   if (stop && /^remove/i.test(message)) return ["remove_stop", { place_id: stop.place_id }];
+  if (/less walking/i.test(earlier + message)) {
+    const minutes = message.match(/\d+/);
+    return minutes ? ["change_setting", { name: "max_walk_minutes", value: minutes[0] }] : ["ask", { topic: "value" }];
+  }
   return null;
 }
 

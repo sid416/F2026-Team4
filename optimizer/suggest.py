@@ -53,6 +53,7 @@ def suggest(
     replace: str | None = None,
     day: str | None = None,
     limit: int = MAX_SUGGESTIONS,
+    kind: str | None = None,
 ) -> list[dict[str, Any]]:
     """Up to `limit` places, best first, for swapping out `replace` or adding to `day`.
 
@@ -61,10 +62,16 @@ def suggest(
     interests are left out. Each suggestion
     is {"place_id", "name", "reason", "cost", "cost_confidence"}; `reason` uses the
     scheduler's own wording ("Matches your interest in ..."), which the website reads.
+
+    `kind` is a category the traveler asked for ("add a bar"): only those places, and its
+    interests count fully, even if the trip was made without them.
     """
     from ingest.weather import is_outdoor
 
     category_map = category_map or {}
+    if kind:
+        wanted = dict.fromkeys(category_map.get(kind, []), 1.0)
+        profile = {**profile, "interests": {**profile.get("interests", {}), **wanted}}
     by_id = {place["id"]: place for place in places}
     trip_days = itinerary.get("days", [])
     in_trip = {item["place_id"] for d in trip_days for item in d["items"]}
@@ -99,6 +106,8 @@ def suggest(
     for place in places:
         pid = place["id"]
         if pid in in_trip or pid in rejected or pid == replace:
+            continue
+        if kind and kind not in place["categories"]:
             continue
         if is_not_a_sight(place):  # never offer a jail or a hospital as a swap
             continue
@@ -155,6 +164,7 @@ def suggest_for_trip(
     itinerary: dict[str, Any],
     replace: str | None = None,
     day: str | None = None,
+    kind: str | None = None,
 ) -> list[dict[str, Any]]:
     """Adapter for the API: the trip's city, the team's categories and the trained ranker,
     exactly as plan_itinerary() uses them. Raises the same catalog errors as planning."""
@@ -172,4 +182,5 @@ def suggest_for_trip(
         scorer=get_scorer(),
         replace=replace,
         day=day,
+        kind=kind,
     )

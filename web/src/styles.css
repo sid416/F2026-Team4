@@ -2275,7 +2275,7 @@ a.button-secondary {
 
 .trip-chat-row input {
   flex: 1 1 240px;
-  min-width: 0;
+  width: auto;
 }
 
 .day-limit {

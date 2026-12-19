@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { PreferenceForm } from "./PreferenceForm";
-import type { PlanRequest } from "./types";
+import type { PlanRequest, TravelerProfile } from "./types";
 
 afterEach(() => {
   cleanup();
@@ -28,6 +28,28 @@ function completeTripDetails() {
 }
 
 describe("PreferenceForm", () => {
+  it("shows settings that were changed by chat", () => {
+    const profile: TravelerProfile = {
+      interests: { food: 1 },
+      pace: 0.2,
+      max_walk_minutes: 10,
+      day_start: "11:00",
+      day_end: "20:00",
+      budget: { total: 750, currency: "EUR" },
+      dietary: [],
+      accessibility: [],
+      avoid: [],
+      novelty_appetite: 0.3,
+      feedback: { accepted: [], rejected: [] },
+    };
+    const { rerender } = render(<PreferenceForm onSubmit={vi.fn()} submitting={false} />);
+    rerender(<PreferenceForm onSubmit={vi.fn()} submitting={false} changedProfile={profile} />);
+    completeTripDetails();
+
+    expect((screen.getByRole("radio", { name: /relaxed/i }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByDisplayValue("750")).toBeTruthy();
+  });
+
   it("goes from Preferences to Review on Next, without planning the trip", () => {
     // Regression: Next on Preferences used to submit the form and skip Review.
     const { onSubmit } = renderForm();

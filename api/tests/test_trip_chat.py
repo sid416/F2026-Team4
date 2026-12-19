@@ -36,9 +36,10 @@ def say():
     app.dependency_overrides.pop(get_llm, None)
 
 
-def plan(city="Rome"):
+def plan(city="Rome", **settings):
     profile = json.loads((ROOT / "fixtures" / "sample.profile.json").read_text())
     profile.pop("daily_active_hours", None)
+    profile.update(settings)
     resp = client.post(
         "/plan",
         json={
@@ -213,6 +214,15 @@ def test_the_summary_comes_from_the_two_plans(before, after, expected):
         call("remove_stop", place_id="osm:node/1"),  # not in the trip
         call("remove_stop", place_id="Colosseo"),
         call("book_hotel", city="Rome"),
+        call("add_place", date=DAY_2),  # add what?
+        call("add_place", date=DAY_2, kind="casino"),
+        call("add_place", date="2027-04-20", kind="museum"),
+        call("add_place", date=DAY_2, name="Pantheon"),  # the traveler never said it
+        call("change_setting", name="interests", value="food"),
+        call("change_setting", name="pace"),
+        call("change_setting", name="budget", value={"total": 1}),
+        call("ask", topic="anything else, dear?"),
+        call("cannot_do", reason="I am only a model"),
         [ToolCall("lighten_day", "{not json")],
         [ToolCall("lighten_day", '"2027-04-07"')],
         [ToolCall("lighten_day", None)],
@@ -262,6 +272,236 @@ def test_a_trip_changed_while_the_model_thinks_is_not_overwritten():
     finally:
         app.dependency_overrides.pop(get_llm, None)
     assert body["status"] == "unchanged"
+
+
+# ---- add_place -------------------------------------------------------------------------
+
+HISTORY = {"history": 1.0}  # no meals, no bars
+
+
+@pytest.mark.parametrize(
+    ("kind", "category", "hours"),
+    [
+        ("dinner", "restaurant", ("17:00", "24:00")),
+        ("lunch", "restaurant", ("00:00", "17:00")),
+        ("bar", "bar", ("00:00", "24:00")),
+        ("museum", "museum", ("00:00", "24:00")),
+    ],
+)
+def test_add_a_kind_of_place(say, kind, category, hours):
+    trip = plan(interests=HISTORY)
+    body = say(trip, call("add_place", date=DAY_2, kind=kind)).json()
+
+    assert body["status"] == "changed", body
+    after = body["itinerary"]
+    places = {place["id"]: place for place in load_city("Rome").places}
+    new = [
+        item
+        for item in after["days"][1]["items"]
+        if item["place_id"] in body["profile"]["feedback"]["accepted"]
+    ]
+    assert len(new) == 1 and category in places[new[0]["place_id"]]["categories"]
+    assert hours[0] <= new[0]["start"] < hours[1]
+    assert new[0]["name"] in body["message"]
+    assert ids(after, 1) == ids(trip, 1)
+    assert validate("itinerary", after) == []
+
+
+def test_dinner_stays_dinner_when_the_day_is_planned_again(say):
+    trip = plan(interests=HISTORY)
+    body = say(trip, call("add_place", date=DAY_2, kind="dinner")).json()
+    [dinner] = body["profile"]["feedback"]["accepted"]
+    first = ids(body["itinerary"], 2)[0]
+    again = client.post(f"/trips/{trip['trip_id']}/feedback", json={"rejected": [first]}).json()
+    [start] = [i["start"] for i in again["days"][1]["items"] if i["place_id"] == dinner]
+    assert start >= "17:00"
+
+
+def test_a_second_dinner_is_refused(say):
+    trip = plan()
+    dinner = [i["name"] for i in trip["days"][1]["items"] if "Dinner time" in i["reasons"]]
+    body = say(trip, call("add_place", date=DAY_2, kind="dinner")).json()
+    assert body == {"status": "unchanged", "message": f"Day 2 already has dinner, at {dinner[0]}."}
+    assert saved(trip) == trip
+
+
+def test_a_place_that_does_not_fit_changes_nothing(say):
+    trip = plan(interests=HISTORY, day_end="16:00")
+    body = say(trip, call("add_place", date=DAY_2, kind="dinner")).json()
+    assert body["status"] == "unchanged"
+    assert "couldn't fit dinner into Day 2" in body["message"]
+    assert saved(trip) == trip
+
+
+def test_add_a_place_the_traveler_named(say):
+    trip = plan(interests=HISTORY)
+    in_trip = ids(trip, 1) + ids(trip, 2)
+    place = next(
+        p
+        for p in sorted(load_city("Rome").places, key=lambda p: -p["popularity"])
+        if p["id"] not in in_trip and p["name"] == "Ponte Milvio"
+    )
+    body = say(
+        trip,
+        call("add_place", date=DAY_2, name="ponte milvio"),
+        message="Put PONTE MILVIO on day 2!",
+    ).json()
+    assert body["status"] == "changed"
+    assert place["id"] in ids(body["itinerary"], 2)
+
+
+def test_names_are_looked_up_in_the_city_data(say):
+    trip = plan()
+    stop = trip["days"][0]["items"][0]["name"]
+
+    body = say(trip, call("add_place", date=DAY_2, name=stop), message=f"add {stop}").json()
+    assert body["message"] == f"{stop} is already on Day 1."
+
+    named = call("add_place", date=DAY_2, name="Hogwarts")
+    body = say(trip, named, message="add hogwarts on day 2").json()
+    assert "couldn't find" in body["message"]
+
+    several = call("add_place", date=DAY_2, name="basilica di")
+    body = say(trip, several, message="add Basilica di on day 2").json()
+    assert body["status"] == "question"
+    assert body["message"].startswith("Which one do you mean: Basilica di ")
+    assert saved(trip) == trip
+
+
+# ---- change_setting --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "stored", "shown"),
+    [
+        ("pace", "relaxed", 0.2, " → Relaxed."),
+        ("max_walk_minutes", "45", 45, " → 45 min."),
+        ("max_walk_minutes", 45, 45, " → 45 min."),
+        ("day_start", "8:15", "08:15", " → 08:15."),
+        ("day_end", "20:00", "20:00", " → 20:00."),
+    ],
+)
+def test_change_a_setting(say, name, value, stored, shown):
+    trip = plan()
+    body = say(
+        trip, call("change_setting", name=name, value=value), message=f"set it to {value}"
+    ).json()
+
+    assert body["status"] == "changed", body
+    assert body["profile"][name] == stored
+    assert validate("traveler-profile", body["profile"]) == []
+    assert f"{trip_chat.SETTING_LABELS[name]} " in body["message"]
+    assert shown in body["message"]
+    assert saved(trip) == body["itinerary"]
+
+
+def test_change_the_budget_and_undo_it(say):
+    trip = plan()
+    stored = main.store.get(trip["trip_id"])
+    body = say(
+        trip, call("change_setting", name="budget", value="1,500"), message="budget 1,500"
+    ).json()
+    assert body["profile"]["budget"]["total"] == 1500
+    assert " → 1,500 " in body["message"]
+    undo(trip, body["change_id"])
+    assert main.store.get(trip["trip_id"]) == stored
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "why"),
+    [
+        ("max_walk_minutes", 300, "from 0 to 240"),
+        ("max_walk_minutes", -5, "from 0 to 240"),
+        ("max_walk_minutes", 12.5, "whole number"),
+        ("max_walk_minutes", "far", "whole number"),
+        ("max_walk_minutes", "nan", "whole number"),
+        ("budget", -1, "0 or more"),
+        ("budget", "inf", "must be a number"),
+        ("pace", "turbo", "relaxed, balanced or packed"),
+        ("pace", 7, "relaxed, balanced or packed"),
+        ("day_start", "25:00", "between 00:00 and 23:59"),
+        ("day_start", "morning", "between 00:00 and 23:59"),
+        ("day_end", "06:00", "has to end after it starts"),
+    ],
+)
+def test_a_setting_outside_the_contract_is_refused_with_the_reason(say, name, value, why):
+    trip = plan()
+    body = say(
+        trip, call("change_setting", name=name, value=value), message=f"make it {value} 1"
+    ).json()
+    assert body["status"] == "unchanged"
+    assert why in body["message"]
+    assert "Traceback" not in body["message"]
+    assert saved(trip) == trip
+
+
+def test_a_setting_that_is_already_so(say):
+    trip = plan(max_walk_minutes=20)
+    body = say(
+        trip, call("change_setting", name="max_walk_minutes", value=20), message="20 minutes"
+    ).json()
+    assert body["message"].startswith("Longest walk between stops is already 20 min")
+
+
+def test_a_value_the_traveler_did_not_give_is_asked_for(say):
+    trip = plan()
+    guess = call("change_setting", name="max_walk_minutes", value=10)
+    body = say(trip, guess, message="less walking please").json()
+    assert body["status"] == "question"
+    assert saved(trip) == trip
+
+    # The answer comes with the first message.
+    llm = FakeToolLLM(guess)
+    app.dependency_overrides[get_llm] = lambda: llm
+    body = client.post(
+        f"/trips/{trip['trip_id']}/chat",
+        json={"message": "10 minutes", "earlier": "less walking please"},
+    ).json()
+    assert body["status"] == "changed"
+    sent = json.loads(llm.calls[0]["messages"][1]["content"])
+    assert (sent["earlier"], sent["message"]) == ("less walking please", "10 minutes")
+
+
+def test_a_window_nothing_fits_in_is_refused(say):
+    trip = plan()
+    body = say(
+        trip, call("change_setting", name="day_start", value="21:55"), message="start at 21:55"
+    ).json()
+    assert body["status"] == "unchanged"
+    assert "no stop would fit" in body["message"]
+    assert saved(trip) == trip
+
+
+# ---- ask and cannot_do -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("topic", ["day", "stop", "place", "value", "change"])
+def test_ask_is_worded_by_the_server(say, topic):
+    trip = plan()
+    body = say(trip, call("ask", topic=topic)).json()
+    assert body == {
+        "status": "question",
+        "message": trip_chat.question(topic, trip),
+    }
+    assert saved(trip) == trip
+
+
+def test_cannot_do_says_what_it_can(say):
+    trip = plan()
+    body = say(trip, call("cannot_do"), message="book me a flight").json()
+    assert body == {"status": "unchanged", "message": trip_chat.CANNOT_DO}
+    assert saved(trip) == trip
+
+
+def test_several_changed_days_are_summed_up():
+    def two_days(first, second):
+        return {"days": [_day(*first), {**_day(*second), "date": DAY_2}]}
+
+    old = two_days([("A", 0), ("B", 5)], [("C", 0)])
+    new = two_days([("A", 0), ("C", 9)], [("D", 0)])
+    assert trip_chat.summary(old, new) == (
+        "Removed B, added D, moved 1 stop to another day. Walking 5 → 9 min."
+    )
 
 
 # ---- undo ------------------------------------------------------------------------------

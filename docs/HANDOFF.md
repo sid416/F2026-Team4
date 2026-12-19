@@ -34,16 +34,17 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
   - API: `uv run uvicorn api.main:app --reload --port 8000`
   - Website: `cd web; npm install; npm run dev` → http://localhost:5173
 - **Tests:**
-  - Backend: `uv run pytest -q` (627 pass; 5 Postgres-only tests skip without a database).
-  - Frontend: `cd web; npx vitest run` (129 pass). Type check: `npm run typecheck`. Lint: `uv run ruff check .`
-  - End to end: `cd web; npm run e2e` (5 pass). First time only: `npx playwright install chromium`. It starts its own API and website on ports 8010 and 5183 with a temporary database, plans Rome, and needs no outside network. A failed test leaves a trace in `web/test-results/`; don't pass `--trace`, it overrides that setting.
+  - Backend: `uv run pytest -q` (730 pass; 6 Postgres-only tests skip without a database).
+  - Frontend: `cd web; npx vitest run` (141 pass). Type check: `npm run typecheck`. Lint: `uv run ruff check .`
+  - End to end: `cd web; npm run e2e` (8 pass). First time only: `npx playwright install chromium`. It starts its own API and website on ports 8010 and 5183 with a temporary database, plans Rome, and needs no outside network. A failed test leaves a trace in `web/test-results/`; don't pass `--trace`, it overrides that setting.
 
-## State of the fork (main = `58a7436`)
+## State of the fork (main = `dfbe5b8`)
 
 Newest first.
 
 | Commit | What |
 |---|---|
+| `dfbe5b8` | #15, finished: Playwright end-to-end tests (`web/e2e/`), and GitHub Actions runs on every branch |
 | `58a7436` | #16: measured comparison of Wanderwise and a plain LLM plan across 8 cities, in `docs/comparison.md`. Run it with `uv run python -m optimizer.compare_llm`; the answers are saved, so it needs no key |
 | `edddb26` | No more long empty afternoons: without `daily_active_hours`, active time is a share of the day by pace (`daily_active_minutes` in `optimizer/constraints.py`, `RELAXED_DAY_SHARE` 0.8). The form no longer sends 8; trips saved with 8 keep it |
 | `f1f23cd` | Paid sights are no longer guessed to be free or open all day: estimated hours become 10:00-18:00, and Tour Eiffel and View from the Shard are listed by id (`_PAID_TOWERS` in `ingest/to_place.py`), because saved cities keep no OpenStreetMap tags |
@@ -56,6 +57,17 @@ Newest first.
 | `6ec411f` | Must-see guarantee in `optimizer/scheduler.py` (`must_sees`, `MUST_SEE_BASE` 1.5 + 0.4 × quality; priority: picked 3 > kept 2 > must-see > others). Measure with `uv run python -m optimizer.evaluate_must_sees` (add `--without-guarantee` for the before number): famous sights planned went from 31% to 100% across 8 cities |
 | `532b2e1` | Postgres trip storage: `api/trips.py` `PostgresTripStore`, used when `DATABASE_URL` is set, SQLite otherwise. CI starts a Postgres service and sets `TEST_DATABASE_URL` |
 | `037db8c` | Geoapify places source (`ingest/geoapify.py`), used when `GEOAPIFY_API_KEY` is set, with Overpass as fallback. Key sent in the `x-api-key` header; at most 500 places per category; a new big city costs about 250–800 of the 3,000 free daily credits |
+
+### On branch `trip-chat`, not merged yet: #17, change a trip by chat
+
+- **How it works:** `POST /trips/{id}/chat` gives the message to Groq, which only chooses one tool (`ai/trip_tools.py`). The server checks every argument, the planner makes the change, and the reply is written from the difference between the two plans (`api/trip_chat.py`). No text from the model is ever shown.
+- **Tools:** `lighten_day` (rules in `optimizer/lighten.py`), `remove_stop`, `add_place`, `change_setting`, `ask`, `cannot_do`.
+- **Light days:** the stop limit is kept with the trip (`request.day_limits`) and shown on the day (`max_stops`). `DELETE /trips/{id}/days/{date}/limit` clears it.
+- **Undo:** `POST /trips/{id}/undo` puts back the exact version before the last chat change, from the new table `trip_undo` (created by itself in SQLite and Postgres). Any other change to the trip ends it.
+- **Limits:** 300 characters a message, 5 messages per trip per minute (in memory, per server process). Trips have no login (#13), so anyone with a trip's id can use the Groq quota.
+- **Needs** `WANDERWISE_LLM_PROVIDER=groq` and `GROQ_API_KEY`; Ollama's llama3 has no tool calling. Without them the chat box says the assistant isn't available.
+- **Known limit:** places are found by the name in the city's data, mostly the local one ("Colosseo", not "Colosseum").
+- The end-to-end tests use a stand-in for Groq (`web/e2e/fake-groq.mjs`, port 8011).
 
 ## Deployment
 
@@ -73,7 +85,7 @@ Newest first.
 
 ## To do (recommended order)
 
-1. **#17** Chat to edit a trip ("day 2 is too tiring") using Groq tool calling.
+1. **#17** Chat to edit a trip: built on `trip-chat` (see above). Try it with the real model, then merge.
 2. Smaller items:
    - Missing famous places in saved data (Central Park, the Met, MoMA, Casa Batlló, Meiji Shrine)
    - #6 desktop re-plan drops stops marked for removal (check it still happens)

@@ -167,7 +167,7 @@ class GroqLLM:
             "messages": messages,
             "temperature": 0,
             "tools": tools,
-            "tool_choice": "auto",
+            "tool_choice": "required",
             # Room for the model's reasoning, which counts as part of the reply.
             "max_completion_tokens": 2000,
         }

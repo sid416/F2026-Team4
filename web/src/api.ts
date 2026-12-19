@@ -162,7 +162,8 @@ export interface TripVersion {
 // The answer to a chat message. The server writes `message` from what really changed.
 export type ChatReply =
   | ({ status: "changed"; message: string; change_id: string } & TripVersion)
-  | { status: "unchanged"; message: string };
+  // A question's answer is sent together with the message it is about (`earlier`).
+  | { status: "unchanged" | "question"; message: string };
 
 async function tripRequest<T>(kind: string, tripId: string, path: string, method: string, body?: object): Promise<T> {
   const resp = await send(kind, `${API_BASE}/trips/${encodeURIComponent(tripId)}${path}`, {
@@ -174,8 +175,8 @@ async function tripRequest<T>(kind: string, tripId: string, path: string, method
   return (await resp.json()) as T;
 }
 
-export function postChat(tripId: string, message: string): Promise<ChatReply> {
-  return tripRequest("Chat", tripId, "/chat", "POST", { message });
+export function postChat(tripId: string, message: string, earlier = ""): Promise<ChatReply> {
+  return tripRequest("Chat", tripId, "/chat", "POST", { message, earlier });
 }
 
 // Back to the exact version before a chat change.

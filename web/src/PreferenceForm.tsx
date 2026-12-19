@@ -36,9 +36,11 @@ interface Props {
   // A destination problem reported by the server ("'japan' is a country, not a city").
   // `seq` changes on every new error, so the same message twice still reopens the field.
   destinationError?: { message: string; seq: number } | null;
+  // Settings changed outside the form (by chat). A new object fills the form in again.
+  changedProfile?: TravelerProfile | null;
 }
 
-export function PreferenceForm({ onSubmit, submitting, destinationError }: Props) {
+export function PreferenceForm({ onSubmit, submitting, destinationError, changedProfile }: Props) {
   const [step, setStep] = useState<Step>(0);
   const [errors, setErrors] = useState<Errors>({});
 
@@ -124,6 +126,10 @@ export function PreferenceForm({ onSubmit, submitting, destinationError }: Props
     setDayEnd(profile.day_end);
     setErrors({});
   }
+
+  useEffect(() => {
+    if (changedProfile) applyProfile(changedProfile);
+  }, [changedProfile]);
 
   function validateTripDetails(): Errors {
     const next: Errors = {};

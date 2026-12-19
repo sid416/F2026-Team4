@@ -177,6 +177,7 @@ def test_groq_returns_the_tool_calls():
 
     assert calls == [ToolCall("lighten_day", '{"date": "x"}')]
     assert sent["tools"] == TOOLS
+    assert sent["tool_choice"] == "required"
     assert "response_format" not in sent  # JSON mode and tools don't go together
 
 

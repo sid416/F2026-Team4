@@ -7,16 +7,29 @@ plan before and after. Nothing the model wrote reaches the traveler.
 
 from __future__ import annotations
 
+import math
+import re
 import threading
 import time
+import unicodedata
 from collections import deque
 from collections.abc import Callable
+from copy import deepcopy
 from typing import Any
 
-from api.contracts import load_categories
+from ai.trip_tools import MEALS, PACES
+from api.contracts import load_categories, load_schema, validate
 from ingest.catalog import load_city, travel_legs
+from optimizer.constraints import to_minutes
 from optimizer.lighten import MIN_STOPS, stops_to_drop
-from optimizer.scheduler import must_see_ids
+from optimizer.scheduler import (
+    DINNER_FROM,
+    MAX_STOPS_PER_DAY,
+    MEAL_CATEGORIES,
+    is_not_a_sight,
+    must_see_ids,
+)
+from optimizer.suggest import suggest_for_trip
 
 MAX_MESSAGE = 300  # characters
 NAMES_SHOWN = 4  # a longer list of stops becomes a count
@@ -26,6 +39,12 @@ NOT_UNDERSTOOD = (
     'Try "day 2 is too tiring", or "remove" and the name of a stop.'
 )
 ONE_AT_A_TIME = "One change at a time, please. Nothing changed."
+CANNOT_DO = (
+    "I can't do that. I can make a day lighter, remove a stop, add a place, or change the pace, "
+    "the longest walk, the budget, or when your days start and end."
+)
+TRIES = 5  # places tried for "add a museum" before giving up
+COMPARED = 3  # of those that fit, the one that disturbs the day least is used
 
 # (request, itinerary): a trip as the store keeps it.
 Version = tuple[dict[str, Any], dict[str, Any]]
@@ -33,6 +52,10 @@ Version = tuple[dict[str, Any], dict[str, Any]]
 
 class Refused(Exception):
     """The change can't be made; the message says why, in the traveler's words."""
+
+
+class Question(Refused):
+    """Something is missing; the message asks for it."""
 
 
 class RateLimit:
@@ -59,6 +82,29 @@ class RateLimit:
             return True
 
 
+def question(topic: str, itinerary: dict[str, Any]) -> str:
+    days = len(itinerary["days"])
+    return {
+        "day": f"Which day? This trip has Day 1 to Day {days}." if days > 1 else "Day 1?",
+        "stop": "Which stop do you mean?",
+        "place": "What kind of place? For example a museum, a park or dinner.",
+        "value": 'What should it be? For example "10 minutes", "500" or "10:00".',
+        "change": "What would you like to change?",
+    }[topic]
+
+
+def _protected(city, request: dict[str, Any], days: int) -> set[str]:
+    """The stops a chat change never drops on its own: must-sees and places they picked."""
+    profile = request["profile"]
+    famous = must_see_ids(city.places, profile, load_categories()["categories"], days)
+    return set(famous) | set(profile.get("feedback", {}).get("accepted", []))
+
+
+def _city(request: dict[str, Any]):
+    destination = request["destination"]
+    return load_city(destination.get("name") or destination.get("city"))
+
+
 def lighten(trip: dict[str, Any], date: str, replan_day: Callable[..., Version]) -> Version:
     """The trip with fewer stops on `date` (see optimizer/lighten.py), or Refused."""
     request, before = trip["request"], trip["itinerary"]
@@ -68,16 +114,12 @@ def lighten(trip: dict[str, Any], date: str, replan_day: Callable[..., Version])
     if len(items) <= MIN_STOPS:
         raise Refused(f"{label} only has {_stops(len(items))}, so I left it as it is.")
 
-    profile = request["profile"]
-    destination = request["destination"]
-    city = load_city(destination.get("name") or destination.get("city"))
+    city = _city(request)
     places = {place["id"]: place for place in city.places}
-    protected = set(
-        must_see_ids(city.places, profile, load_categories()["categories"], len(dates))
-    ) | set(profile.get("feedback", {}).get("accepted", []))
+    protected = _protected(city, request, len(dates))
 
     on_day = [places[item["place_id"]] for item in items if item["place_id"] in places]
-    legs = travel_legs(on_day, int(profile["max_walk_minutes"]))
+    legs = travel_legs(on_day, int(request["profile"]["max_walk_minutes"]))
     dropped = stops_to_drop(
         items, places, protected, lambda a, b: legs.get((a, b), {}).get("minutes", 0)
     )
@@ -97,6 +139,196 @@ def lighten(trip: dict[str, Any], date: str, replan_day: Callable[..., Version])
     return request, after
 
 
+def _plain(text: str) -> str:
+    """Lower case, without accents or punctuation, with a space around every word."""
+    letters = unicodedata.normalize("NFKD", text.casefold())
+    kept = "".join(c for c in letters if not unicodedata.combining(c))
+    words = " ".join(re.findall(r"[^\W_]+", kept))
+    return f" {words} "
+
+
+def _find(name: str, said: str, city, itinerary: dict[str, Any]) -> list[str]:
+    """Ids of the places in the city's data with the name the traveler wrote."""
+    wanted = _plain(name)
+    if not wanted.strip() or wanted not in _plain(said):
+        raise Refused(NOT_UNDERSTOOD)  # the model made the name up
+    sights = [place for place in city.places if not is_not_a_sight(place)]
+    found = [place for place in sights if _plain(place["name"]) == wanted] or [
+        place for place in sights if wanted in _plain(place["name"])
+    ]
+    if not found:
+        raise Refused(
+            f'I couldn\'t find "{name.strip()}" in this city\'s places, so nothing changed. '
+            "Most names are in the local language, like on the map."
+        )
+    found.sort(key=lambda place: (-float(place.get("popularity", 0.0)), place["id"]))
+    names = list(dict.fromkeys(place["name"] for place in found))
+    if len(names) > 1:
+        raise Question(f"Which one do you mean: {', '.join(names[:3])}?")
+    day_of = {i["place_id"]: n for n, d in enumerate(itinerary["days"], 1) for i in d["items"]}
+    # Two places can share a name (the Colosseo and a cafe): they mean the famous one.
+    if found[0]["id"] in day_of:
+        raise Refused(f"{names[0]} is already on Day {day_of[found[0]['id']]}.")
+    return [place["id"] for place in found if place["id"] not in day_of][:TRIES]
+
+
+def add_place(
+    trip: dict[str, Any],
+    date: str,
+    kind: str | None,
+    name: str | None,
+    said: str,
+    replan_with: Callable[..., Version],
+) -> Version:
+    """The trip with one more place on `date`, or Refused when none fits.
+
+    The candidates come from the city's data: the places with that name, or the best of that
+    kind. Of the first few the planner can really put on the day (at the right meal), the one
+    that pushes the fewest other stops around is used.
+    """
+    request, before = trip["request"], trip["itinerary"]
+    dates = [day["date"] for day in before["days"]]
+    index = dates.index(date)
+    label = f"Day {index + 1}"
+    city = _city(request)
+    places = {place["id"]: place for place in city.places}
+    items = before["days"][index]["items"]
+
+    def meal_of(item: dict[str, Any]) -> str | None:
+        categories = set(places.get(item["place_id"], {}).get("categories", []))
+        if not categories or not categories <= MEAL_CATEGORIES:
+            return None
+        return "lunch" if to_minutes(item["start"]) < DINNER_FROM else "dinner"
+
+    if kind in MEALS:
+        planned = next((item["name"] for item in items if meal_of(item) == kind), None)
+        if planned:
+            raise Refused(f"{label} already has {kind}, at {planned}.")
+    if len(items) >= MAX_STOPS_PER_DAY:
+        raise Refused(f"{label} already has {_stops(len(items))}, so I left it as it is.")
+
+    if name:
+        candidates = _find(name, said, city, before)
+    else:
+        category = "restaurant" if kind in MEALS else kind
+        found = suggest_for_trip(request, before, day=date, kind=category)
+        candidates = [place["place_id"] for place in found][:TRIES]
+
+    had = {item["place_id"] for item in items}
+    protected = _protected(city, request, len(dates)) & had
+    fitting: list[tuple[int, Version]] = []  # (other stops that came or went, the trip)
+    for pid in candidates:
+        changed, after = replan_with(trip, pid, date, dinner=kind == "dinner")
+        now = {item["place_id"]: item for item in after["days"][index]["items"]}
+        if pid not in now or not protected <= now.keys():
+            continue
+        if kind in MEALS and meal_of(now[pid]) != kind:
+            continue
+        fitting.append((len(had ^ (now.keys() - {pid})), (changed, after)))
+        if fitting[-1][0] == 0 or len(fitting) == COMPARED:
+            break
+    if fitting:
+        return min(fitting, key=lambda option: option[0])[1]
+
+    if name:
+        what = places[candidates[0]]["name"]
+    elif kind in MEALS:
+        what = str(kind)
+    else:
+        what = f"{'an' if str(kind)[0] in 'aeiou' else 'a'} {str(kind).replace('_', ' ')}"
+    raise Refused(
+        f"I couldn't fit {what} into {label} with the opening hours, your walking limit, your "
+        "budget and the time left, so nothing changed."
+    )
+
+
+SETTING_LABELS = {
+    "pace": "Pace",
+    "max_walk_minutes": "Longest walk between stops",
+    "budget": "Budget",
+    "day_start": "Day start",
+    "day_end": "Day end",
+}
+
+
+def _shown(name: str, profile: dict[str, Any]) -> str:
+    """A setting's value, the way the trip form shows it."""
+    value = profile[name]
+    if name == "pace":
+        return min(PACES, key=lambda word: abs(PACES[word] - value)).capitalize()
+    if name == "max_walk_minutes":
+        return f"{value} min"
+    if name == "budget":
+        return f"{value['total']:,.2f}".removesuffix(".00") + f" {value['currency']}"
+    return value
+
+
+def _read_setting(name: str, value: Any, profile: dict[str, Any]) -> Any:
+    """The new value as the profile keeps it. ValueError when it isn't one at all."""
+    text = str(value).strip().casefold()
+    if name == "pace" and text in PACES:
+        return PACES[text]
+    if name in ("day_start", "day_end"):
+        return text.zfill(5)  # "9:30" -> "09:30"
+    number = float(text.replace(",", ""))
+    if not math.isfinite(number):
+        raise ValueError(text)
+    if name == "budget":
+        return {**profile["budget"], "total": number}
+    if name == "max_walk_minutes":
+        return int(number) if number.is_integer() else number
+    return number
+
+
+def _allowed(name: str) -> str:
+    """What a setting may be, with the limits of the traveler-profile contract."""
+    rules = load_schema("traveler-profile")["properties"][name]
+    if name == "pace":
+        return f"The pace can be {', '.join(list(PACES)[:-1])} or {list(PACES)[-1]}."
+    if name == "max_walk_minutes":
+        low, high = rules["minimum"], rules["maximum"]
+        return f"The longest walk must be a whole number of minutes from {low} to {high}."
+    if name == "budget":
+        return f"The budget must be a number, {rules['properties']['total']['minimum']} or more."
+    return "The time must be between 00:00 and 23:59, like 09:30."
+
+
+def change_setting(
+    trip: dict[str, Any],
+    name: str,
+    value: Any,
+    said: str,
+    replan_all: Callable[[dict[str, Any]], Version],
+) -> tuple[Version, str]:
+    """((request, itinerary), "Pace Balanced → Relaxed.") with one setting changed, or Refused."""
+    request = deepcopy(trip["request"])
+    profile = request["profile"]
+    # "Walk less" has no value in it, so one from the model would be its own guess.
+    if name != "pace" and not re.search(r"\d|noon|midday|midnight|hour", said.casefold()):
+        raise Question(question("value", trip["itinerary"]))
+    old = _shown(name, profile)
+    try:
+        profile[name] = _read_setting(name, value, profile)
+    except ValueError as exc:
+        raise Refused(f"{_allowed(name)} Nothing changed.") from exc
+    if validate("traveler-profile", profile):
+        raise Refused(f"{_allowed(name)} Nothing changed.")
+    if to_minutes(profile["day_end"]) <= to_minutes(profile["day_start"]):
+        was = trip["request"]["profile"]
+        raise Refused(
+            "The day has to end after it starts, so nothing changed. "
+            f"Your days run from {was['day_start']} to {was['day_end']}."
+        )
+    new = _shown(name, profile)
+    label = SETTING_LABELS[name]
+    if new == old:
+        raise Refused(f"{label} is already {new}, so nothing changed.")
+    request, after = replan_all(request)
+    if not any(day["items"] for day in after["days"]):
+        raise Refused(f"With {label.lower()} {new}, no stop would fit, so nothing changed.")
+    return (request, after), f"{label} {old} → {new}."
+
+
 def _stops(count: int) -> str:
     return f"{count} stop" if count == 1 else f"{count} stops"
 
@@ -113,10 +345,24 @@ def _walking(days: list[dict[str, Any]]) -> int:
     return round(sum(leg.get("walk_minutes", 0) for leg in legs))
 
 
+def _trip_changes(before: dict[str, Any], after: dict[str, Any]) -> str:
+    old = {item["place_id"]: (day["date"], item) for day in before["days"] for item in day["items"]}
+    new = {item["place_id"]: (day["date"], item) for day in after["days"] for item in day["items"]}
+    gone = [item for pid, (_, item) in old.items() if pid not in new]
+    came = [item for pid, (_, item) in new.items() if pid not in old]
+    moved = sum(old[pid][0] != new[pid][0] for pid in old.keys() & new.keys())
+    changes = [f"removed {_names(gone)}"] if gone else []
+    changes += [f"added {_names(came)}"] if came else []
+    changes += [f"moved {_stops(moved)} to another day"] if moved else []
+    text = ", ".join(changes)
+    return f"{text[0].upper()}{text[1:]}."
+
+
 def summary(before: dict[str, Any], after: dict[str, Any]) -> str | None:
     """One line on what changed, read from the two plans. None when every day kept its stops.
 
-    "Day 2: removed Piazza Navona. Walking 27 → 20 min."
+    "Day 2: removed Piazza Navona. Walking 27 → 20 min." When several days changed, the
+    whole trip is compared instead: "Removed A, added B, moved 2 stops to another day."
     """
     parts, old_days, new_days = [], [], []
     for number, (old, new) in enumerate(zip(before["days"], after["days"], strict=True), 1):
@@ -133,6 +379,8 @@ def summary(before: dict[str, Any], after: dict[str, Any]) -> str | None:
         parts.append(f"Day {number}: {', '.join(changes)}.")
     if not parts:
         return None
+    if len(parts) > 1:
+        parts = [_trip_changes(before, after)]
     was, now = _walking(old_days), _walking(new_days)
     parts.append(f"Walking {was} → {now} min." if was != now else f"Walking still {now} min.")
     return " ".join(parts)

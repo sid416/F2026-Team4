@@ -49,6 +49,7 @@ MAX_PREFERRED_WAIT = 60
 # A meal is a need, not just an interest, so it is not held back by the interest mix.
 MEAL_BONUS = 0.25
 MEAL_CATEGORIES = {"restaurant"}
+DINNER_FROM = 17 * 60  # a meal that starts earlier is lunch
 
 # Evenings. When the day runs past 20:00, part of the active time is kept for the
 # evening (dinner, a bar), so the plan is not used up by 17:00.
@@ -360,6 +361,7 @@ def schedule(
     must_visit_on: dict[str, str] | None = None,
     keep_days: dict[str, list[dict[str, Any]]] | None = None,
     day_limits: dict[str, int] | None = None,
+    evening: list[str] | None = None,
 ) -> dict[str, Any]:
     """Produce an itinerary matching the existing JSON contract.
 
@@ -379,6 +381,9 @@ def schedule(
     `day_limits` = {date: most stops} keeps a day light ("day 2 is too tiring"): it never
     gets more stops than that, and the last places on it go to the stops the traveler is
     keeping there, not to something new. The day carries its limit as `max_stops`.
+
+    `evening` lists places that may only start in the evening: the restaurant the traveler
+    asked for as dinner is not planned as lunch.
 
     `weather` is {date: {"summary", "rainy", ...}} from the Data team's forecast. On a rainy
     day, outdoor stops (parks, viewpoints, markets...) are worth less, so indoor ones fill
@@ -551,6 +556,7 @@ def schedule(
     estimated_costs = 0
 
     day_limits = day_limits or {}
+    evening = evening or []
     weather = weather or {}
     from ingest.weather import is_outdoor
 
@@ -670,7 +676,9 @@ def schedule(
                 visit = visit_in_windows(
                     place,
                     day,
-                    cursor + travel,
+                    max(cursor + travel, DINNER_FROM)
+                    if place["id"] in evening
+                    else cursor + travel,
                     duration,
                     day_end,
                 )
@@ -686,7 +694,7 @@ def schedule(
                 ):
                     continue
 
-                meal = ("lunch" if start < 17 * 60 else "dinner") if is_meal else None
+                meal = ("lunch" if start < DINNER_FROM else "dinner") if is_meal else None
                 if meal in meals_today:
                     continue
 
@@ -1006,6 +1014,7 @@ def plan_itinerary(
     must_visit_on: dict[str, str] | None = None,
     keep_days: dict[str, list[dict[str, Any]]] | None = None,
     day_limits: dict[str, int] | None = None,
+    evening: list[str] | None = None,
 ) -> dict[str, Any]:
     """Adapter used by the FastAPI endpoints (same signature as the old stub).
 
@@ -1055,6 +1064,7 @@ def plan_itinerary(
         # Days the traveler did not touch stay exactly as they were.
         keep_days=keep_days,
         day_limits=day_limits,
+        evening=evening,
     )
 
     # Real walking times for the legs the plan uses (OSRM, one request per day). A day keeps

@@ -35,7 +35,7 @@ from pydantic import BaseModel
 from ai import LLM, LLMError, LLMUnavailable, ProfileExtractionError, extract_profile, get_llm
 from ai.trip_tools import BadToolCall, choose_tool, read_call
 from api import trip_chat
-from api.contracts import validate
+from api.contracts import load_categories, validate
 from api.trips import open_store
 from ingest.catalog import CityFetchFailed, CityNotAvailable
 from optimizer.scheduler import plan_itinerary
@@ -94,6 +94,8 @@ class ProfileText(BaseModel):
 
 class ChatMessage(BaseModel):
     message: str
+    # What the traveler wrote before the assistant asked a question; `message` answers it.
+    earlier: str = ""
 
 
 class UndoRequest(BaseModel):
@@ -151,6 +153,7 @@ def _build_itinerary(
             must_visit_on=must_visit_on,
             keep_days=keep_days,
             day_limits=request.get("day_limits"),
+            evening=request.get("dinners"),
         )
     except CityNotAvailable as exc:  # CityFetchFailed is a CityNotAvailable too
         raise _city_errors(exc) from exc
@@ -304,6 +307,21 @@ def _replan(trip: dict[str, Any], feedback: Feedback) -> tuple[dict[str, Any], d
     return request, itinerary
 
 
+def _replan_with(
+    trip: dict[str, Any], place_id: str, day: str, *, dinner: bool
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(request, itinerary) with a place added to a day, and kept for the evening if it is
+    dinner, also when the trip is re-planned later. Nothing is saved."""
+    request = {**trip["request"]}
+    if dinner:
+        request["dinners"] = [*request.get("dinners", []), place_id]
+    return _replan({**trip, "request": request}, Feedback(accepted=[place_id], date=day))
+
+
+def _replan_all(request: dict[str, Any], trip_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    return request, _build_itinerary(request, trip_id=trip_id)
+
+
 def _replan_day(
     trip: dict[str, Any], day: str, *, limit: int | None, stops: list[str]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -347,23 +365,25 @@ def chat(
 
     The model only picks a tool; the planner makes the change. Returns {"status": "changed",
     "message", "itinerary", "profile", "change_id"} or, when nothing changed, {"status":
-    "unchanged", "message"}. The message is written here, never by the model.
+    "unchanged" or "question", "message"}. The message is written here, never by the model.
+    The answer to a question comes with the traveler's first message as `earlier`.
     """
-    text = body.message.strip()
+    text, earlier = body.message.strip(), body.earlier.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Write what you'd like to change.")
-    if len(text) > trip_chat.MAX_MESSAGE:
+    if max(len(text), len(earlier)) > trip_chat.MAX_MESSAGE:
         raise HTTPException(
             status_code=422, detail=f"Please keep it under {trip_chat.MAX_MESSAGE} characters."
         )
-    itinerary = _load_trip(trip_id)["itinerary"]
+    trip = _load_trip(trip_id)
     if not chat_limit.allow(trip_id):
         raise HTTPException(
             status_code=429,
             detail="That's a lot of messages at once. Please wait a minute and try again.",
         )
+    categories = list(load_categories()["categories"])
     try:
-        calls = choose_tool(text, itinerary, llm)
+        calls = choose_tool(text, earlier, trip, categories, llm)
     except LLMUnavailable:
         raise  # 503, see llm_unavailable
     except LLMError as exc:
@@ -380,20 +400,49 @@ def chat(
     try:
         if not calls:
             raise BadToolCall("No tool chosen.")
-        name, arguments = read_call(calls[0], trip["itinerary"])
+        name, arguments = read_call(calls[0], trip["itinerary"], categories)
     except BadToolCall as exc:
         log.info("Trip chat: %s", exc)
         return {"status": "unchanged", "message": trip_chat.NOT_UNDERSTOOD}
 
+    said = f"{earlier} {text}"
+    setting = None
     try:
+        if name == "cannot_do":
+            raise trip_chat.Refused(trip_chat.CANNOT_DO)
+        if name == "ask":
+            raise trip_chat.Question(trip_chat.question(arguments["topic"], trip["itinerary"]))
         if name == "lighten_day":
             request, after = trip_chat.lighten(trip, arguments["date"], _replan_day)
-        else:
+        elif name == "remove_stop":
             request, after = _replan(trip, Feedback(rejected=[arguments["place_id"]]))
+        elif name == "add_place":
+            request, after = trip_chat.add_place(
+                trip,
+                arguments["date"],
+                arguments.get("kind"),
+                arguments.get("name"),
+                said,
+                _replan_with,
+            )
+        else:
+            (request, after), setting = trip_chat.change_setting(
+                trip,
+                arguments["name"],
+                arguments["value"],
+                said,
+                lambda changed: _replan_all(changed, trip_id),
+            )
+    except trip_chat.Question as exc:
+        return {"status": "question", "message": str(exc)}
     except trip_chat.Refused as exc:
         return {"status": "unchanged", "message": str(exc)}
+    except CityNotAvailable as exc:
+        raise _city_errors(exc) from exc
 
     message = trip_chat.summary(trip["itinerary"], after)
+    if setting:
+        message = f"{setting} {message or 'Your stops stay the same.'}"
     if message is None:
         return {"status": "unchanged", "message": "That wouldn't change anything in this trip."}
     change_id = str(uuid.uuid4())

@@ -35,7 +35,10 @@ const CHANGED: ChatReply = {
 };
 
 // The chat inside a page that keeps the plan, like App does.
-function renderChat(send: () => Promise<ChatReply>, undo: () => Promise<TripVersion> = vi.fn()) {
+function renderChat(
+  send: (tripId: string, message: string, earlier?: string) => Promise<ChatReply>,
+  undo: () => Promise<TripVersion> = vi.fn(),
+) {
   const onPlan = vi.fn();
   function Page() {
     const [itinerary, setItinerary] = useState(before);
@@ -70,7 +73,7 @@ describe("TripChat", () => {
     say("  day 2 is too tiring ");
 
     expect(await screen.findByText(CHANGED.message)).toBeTruthy();
-    expect(send).toHaveBeenCalledWith("trip-1", "day 2 is too tiring");
+    expect(send).toHaveBeenCalledWith("trip-1", "day 2 is too tiring", "");
     expect(onPlan).toHaveBeenCalledWith({ itinerary: after, profile });
     expect((screen.getByLabelText(/say one thing/i) as HTMLInputElement).value).toBe("");
   });
@@ -117,6 +120,24 @@ describe("TripChat", () => {
     expect(onPlan).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Undo this change" })).toBeNull();
     expect((screen.getByLabelText(/say one thing/i) as HTMLInputElement).value).toBe("sing me a song");
+  });
+
+  it("sends the answer to a question together with the first message", async () => {
+    const send = vi
+      .fn<(tripId: string, message: string, earlier?: string) => Promise<ChatReply>>()
+      .mockResolvedValueOnce({ status: "question", message: "What should it be?" })
+      .mockResolvedValue(CHANGED);
+    renderChat(send);
+    say("less walking");
+    await screen.findByText("What should it be?");
+    expect((screen.getByLabelText(/say one thing/i) as HTMLInputElement).value).toBe("");
+
+    say("10 minutes");
+    await screen.findByText(CHANGED.message);
+    expect(send).toHaveBeenLastCalledWith("trip-1", "10 minutes", "less walking");
+
+    say("day 2 is too tiring"); // a new request starts clean
+    await vi.waitFor(() => expect(send).toHaveBeenLastCalledWith("trip-1", "day 2 is too tiring", ""));
   });
 
   it.each([
