@@ -167,6 +167,8 @@ DEFAULT_DURATION_MIN = {
 }
 
 _ALL_DAY = [("00:00", "23:59")]
+# A place that charges entry has a ticket desk, so it is never guessed to be open all day.
+PAID_HOURS = [("10:00", "18:00")]
 DEFAULT_HOURS = {
     "museum": [("10:00", "18:00")],
     "gallery": [("10:00", "18:00")],

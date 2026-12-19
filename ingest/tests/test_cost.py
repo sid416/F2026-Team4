@@ -170,3 +170,11 @@ def test_a_paid_park_without_an_amount_gets_a_museum_ticket_estimate():
     result = parse_cost({"fee": "yes"}, ["park"], "EUR")
 
     assert result.cost == {"amount": 12.0, "currency": "EUR", "confidence": "inferred"}
+
+
+def test_a_tower_mapped_as_a_monument_gets_the_deck_price():
+    """The Eiffel Tower is a monument first, then a landmark."""
+    tags = {"tourism": "attraction", "historic": "monument", "man_made": "tower"}
+    result = parse_cost(tags, ["monument", "landmark"], "EUR")
+
+    assert result.cost == {"amount": 24.0, "currency": "EUR", "confidence": "inferred"}

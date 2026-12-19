@@ -314,3 +314,82 @@ def test_a_saved_place_without_hours_or_price_gets_estimates():
     assert old["cost"]["confidence"] == "unknown", "the saved record is not changed"
     known = {**old, "hours": place["hours"], "cost": place["cost"]}
     assert with_estimates(known) is known
+
+
+ALL_DAY = [["00:00", "23:59"]]
+DAYTIME = [["10:00", "18:00"]]
+
+
+def _saved(name, amount, cost_confidence, hours=ALL_DAY, hours_confidence="inferred"):
+    return {
+        "id": "osm:way/1", "name": name, "categories": ["monument", "landmark"],
+        "hours": {**{d: hours for d in DAYS}, "confidence": hours_confidence},
+        "cost": {"amount": amount, "currency": "EUR", "confidence": cost_confidence},
+    }
+
+
+def test_the_eiffel_tower_is_built_with_a_ticket_and_daytime_hours(validator):
+    place = _build({"name": "Tour Eiffel", "tourism": "attraction", "historic": "monument",
+                    "man_made": "tower", "wikidata": "Q243"}, validator).place
+
+    assert place["categories"][0] == "monument"
+    assert place["cost"]["amount"] > 0 and place["cost"]["confidence"] == "inferred"
+    assert all(place["hours"][d] == DAYTIME for d in DAYS)
+    assert place["hours"]["confidence"] == "inferred"
+
+
+def test_the_saved_arc_de_triomphe_gets_daytime_hours_and_keeps_its_price():
+    old = _saved("Arc de Triomphe", 12.0, "known")
+    place = with_estimates(old)
+
+    assert all(place["hours"][d] == DAYTIME for d in DAYS)
+    assert place["hours"]["confidence"] == "inferred"
+    assert place["cost"] == old["cost"]
+    assert old["hours"]["mon"] == ALL_DAY, "the saved record is not changed"
+
+
+def test_a_saved_estimated_ticket_is_not_reset_to_free():
+    place = with_estimates(_saved("Tower", 24.0, "inferred"))
+
+    assert place["cost"]["amount"] == 24.0
+    assert place["hours"]["mon"] == DAYTIME
+
+
+@pytest.mark.parametrize("place", [
+    _saved("Free square", 0.0, "inferred"),
+    _saved("Really open all day", 12.0, "known", hours_confidence="known"),
+    _saved("Checked hours", 12.0, "known", hours=[["09:00", "22:00"]]),
+])
+def test_other_saved_hours_stay(place):
+    assert with_estimates(place) is place
+
+
+@pytest.mark.parametrize(("pid", "cats", "currency", "price"), [
+    ("osm:way/5013364", ["monument", "landmark"], "EUR", 24.0),  # Tour Eiffel
+    ("osm:node/3060887211", ["viewpoint"], "GBP", 20.0),  # View from the Shard
+])
+def test_a_listed_tower_saved_as_free_gets_an_estimated_ticket(pid, cats, currency, price):
+    old = {**_saved("Tower", 0.0, "inferred"), "id": pid, "categories": cats}
+    old["cost"]["currency"] = currency
+    place = with_estimates(old)
+
+    assert place["cost"] == {"amount": price, "currency": currency, "confidence": "inferred"}
+    assert all(place["hours"][d] == DAYTIME for d in DAYS)
+    assert place["hours"]["confidence"] == "inferred"
+
+
+def test_a_listed_tower_keeps_a_known_price():
+    old = {**_saved("Tour Eiffel", 36.0, "known"), "id": "osm:way/5013364"}
+
+    assert with_estimates(old)["cost"] == old["cost"]
+
+
+def test_a_paid_place_with_real_all_day_hours_stays_open_all_day(validator):
+    built = _build({"name": "Tour Eiffel", "tourism": "attraction", "historic": "monument",
+                    "man_made": "tower", "wikidata": "Q243", "opening_hours": "24/7"},
+                   validator).place
+
+    assert built["cost"]["amount"] > 0
+    assert built["hours"]["confidence"] == "known"
+    assert all(built["hours"][d] == ALL_DAY for d in DAYS)
+    assert with_estimates(built) is built

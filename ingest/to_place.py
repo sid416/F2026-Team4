@@ -10,8 +10,8 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-from .categories import DEFAULT_DURATION_MIN, DEFAULT_HOURS, map_categories
-from .cost import estimated_cost, parse_cost
+from .categories import _ALL_DAY, DEFAULT_DURATION_MIN, DEFAULT_HOURS, PAID_HOURS, map_categories
+from .cost import deck_price, estimated_cost, parse_cost
 from .hours import DAYS, parse_opening_hours
 from .popularity import documentation_count, signals_from_tags
 
@@ -87,8 +87,23 @@ def _coords(el: dict):
     return center.get("lat"), center.get("lon")
 
 
-def _default_hours(primary: str) -> dict:
-    windows = [list(w) for w in DEFAULT_HOURS[primary]]
+# Saved places keep no OSM tags, so a tower saved as free can't be recognised when loaded,
+# and its name or description matches too many clock and water towers. These are listed by id.
+_PAID_TOWERS = {
+    "osm:way/5013364",  # Tour Eiffel, Paris
+    "osm:node/3060887211",  # View from the Shard, London
+}
+
+
+def _charges(cost: dict) -> bool:
+    return cost.get("confidence") != "unknown" and cost["amount"] > 0
+
+
+def _default_hours(primary: str, paid: bool = False) -> dict:
+    """The usual hours for this kind of place. One that charges entry gets daytime hours
+    where the usual guess is all day."""
+    usual = DEFAULT_HOURS[primary]
+    windows = PAID_HOURS if paid and usual == _ALL_DAY else usual
     hours = {d: [list(w) for w in windows] for d in DAYS}
     hours["confidence"] = "inferred"
     return hours
@@ -99,18 +114,27 @@ def with_estimates(place: dict) -> dict:
 
     Saved cities built before estimates existed (Rome, older live folders) are filled in
     when loaded, so a traveler sees "Hours estimated" and "≈ €25", never "unverified" or
-    "Price unknown". Returns the same dict when nothing is missing.
+    "Price unknown". A place that charges entry but was saved with guessed all-day hours
+    gets daytime hours. Returns the same dict when nothing changes.
+
+    A saved estimated price is kept: it may come from OSM tags (a fee, a tower) that saved
+    places no longer have, so guessing again from the category alone would make it free.
     """
     cats = place.get("categories") or []
     hours, cost = place["hours"], place["cost"]
-    if hours.get("confidence") != "unknown" and cost.get("confidence") != "unknown":
-        return place
-    place = dict(place)
-    if hours.get("confidence") == "unknown" and cats and cats[0] in DEFAULT_HOURS:
-        place["hours"] = _default_hours(cats[0])
     if cost.get("confidence") == "unknown":
-        place["cost"] = estimated_cost(cats, cost.get("currency") or "XXX")
-    return place
+        cost = estimated_cost(cats, cost.get("currency") or "XXX")
+    if place["id"] in _PAID_TOWERS and cost["confidence"] == "inferred" and cost["amount"] == 0:
+        deck = deck_price(cost["currency"])
+        if deck is not None:
+            cost = {**cost, "amount": deck}
+    if cats and cats[0] in DEFAULT_HOURS:
+        all_day = {**{d: [list(w) for w in _ALL_DAY] for d in DAYS}, "confidence": "inferred"}
+        if hours.get("confidence") == "unknown" or (_charges(cost) and hours == all_day):
+            hours = _default_hours(cats[0], paid=_charges(cost))
+    if hours == place["hours"] and cost == place["cost"]:
+        return place
+    return {**place, "hours": hours, "cost": cost}
 
 
 _SCHOOLS = {"school", "college", "university", "kindergarten"}
@@ -206,6 +230,7 @@ def build_place(
     if _global_chain(tags, cats):
         return BuildResult(None, "global_chain")
 
+    cost = parse_cost(tags, cats, currency)
     parsed = parse_opening_hours(tags.get("opening_hours"))
     if parsed.status == "parsed":
         hours = parsed.hours
@@ -216,9 +241,8 @@ def build_place(
     else:
         # No hours in OSM, or hours written in a form we cannot read: the usual hours for
         # this kind of place, marked as an estimate ("inferred"), never left unknown.
-        hours = _default_hours(cats[0])
+        hours = _default_hours(cats[0], paid=_charges(cost.cost))
 
-    cost = parse_cost(tags, cats, currency)
     place = {
         "id": element_id(el),
         "name": name,

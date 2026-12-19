@@ -285,7 +285,7 @@ def parse_cost(tags: dict, categories: list[str], fallback_currency: str) -> Cos
             return mk(typical, fallback_currency, "inferred", "fee_amount_missing")
         return mk(0.0, fallback_currency, "unknown", "fee_amount_missing")
 
-    if categories and categories[0] in {"landmark", "viewpoint"} and is_paid_view(tags):
+    if categories and categories[0] in {"landmark", "monument", "viewpoint"} and is_paid_view(tags):
         deck = deck_price(fallback_currency)
         if deck is not None:
             return mk(deck, fallback_currency, "inferred", "typical_price")
