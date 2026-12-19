@@ -597,7 +597,7 @@ function StopLinks({ item, name, city }: { item: ItineraryItem; name: string; ci
   const tickets = ticketLink(item, interestFromReason(item.reason));
   return (
     <p className="stop-links">
-      <a href={mapsLink(item, city)} target="_blank" rel="noopener noreferrer" aria-label={`${name} in Google Maps (opens in a new tab)`}>
+      <a href={mapsLink(item, city)} target="_blank" rel="noopener noreferrer" aria-label={`Map: ${name} (opens Google Maps in a new tab)`}>
         <PinIcon />
         Map
       </a>

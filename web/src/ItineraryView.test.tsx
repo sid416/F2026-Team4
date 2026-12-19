@@ -260,7 +260,8 @@ describe("ItineraryView", () => {
         ],
       },
     });
-    const maps = screen.getAllByRole("link", { name: /^(?!Day route).* in Google Maps/ });
+    // The name starts with the visible word "Map", so voice control and Lighthouse match it.
+    const maps = screen.getAllByRole("link", { name: /^Map: .+ \(opens Google Maps in a new tab\)$/ });
     expect(maps).toHaveLength(2);
     expect(maps[0].getAttribute("href")).toContain("google.com/maps/search");
     const tickets = screen.getAllByRole("link", { name: /^Tickets for/ });
