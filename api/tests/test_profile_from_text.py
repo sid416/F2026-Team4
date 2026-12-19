@@ -73,6 +73,15 @@ def test_model_unavailable_is_503(use_llm):
     assert "Ollama" in resp.json()["detail"]
 
 
+def test_groq_without_a_key_is_503(monkeypatch):
+    # The real get_llm: it fails before the endpoint's own code runs, which was a 500.
+    monkeypatch.setenv("WANDERWISE_LLM_PROVIDER", "groq")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    resp = client.post("/profile/from-text", json={"text": "Food trip."})
+    assert resp.status_code == 503
+    assert "GROQ_API_KEY" in resp.json()["detail"]
+
+
 def test_model_that_never_gives_a_valid_profile_is_502(use_llm):
     use_llm(FakeLLM("bad", "bad", "bad"))
     resp = client.post("/profile/from-text", json={"text": "Food trip."})

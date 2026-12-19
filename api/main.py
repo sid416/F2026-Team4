@@ -21,8 +21,9 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from ai import LLM, LLMError, LLMUnavailable, ProfileExtractionError, extract_profile, get_llm
@@ -48,6 +49,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(LLMUnavailable)
+def llm_unavailable(_request: Request, exc: LLMUnavailable) -> JSONResponse:
+    """503 when there is no usable model. get_llm raises this before an endpoint starts (no
+    GROQ_API_KEY, say), where the endpoint's own try/except can't catch it."""
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
 
 _DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "wanderwise.db"
 # Postgres when DATABASE_URL is set (trips survive redeploys), else SQLite on disk.
@@ -308,8 +317,8 @@ def profile_from_text(body: ProfileText, llm: Annotated[LLM, Depends(get_llm)]) 
         )
     try:
         result = extract_profile(text, llm)
-    except LLMUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except LLMUnavailable:
+        raise  # 503, see llm_unavailable
     except (LLMError, ProfileExtractionError) as exc:
         # The model answered, but not with a usable profile. Not the client's fault.
         raise HTTPException(status_code=502, detail=str(exc)) from exc
