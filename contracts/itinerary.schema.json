@@ -116,6 +116,11 @@
       "properties": {
         "date": { "type": "string", "format": "date" },
         "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+        "max_stops": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Set when the traveler asked for a lighter day: the planner never puts more stops than this on it. Optional."
+        },
         "weather": {
           "type": "object",
           "description": "The forecast for this day, when the trip is close enough to have one. Optional.",

@@ -66,6 +66,8 @@ interface Props {
   onChangeStop?: (change: StopChange) => Promise<void>;
   // What the last swap or add did ("Swapped … for …"), or why it couldn't.
   changeNote?: { text: string; ok: boolean } | null;
+  // Lets a day that was kept light fill up again. Left out, the button isn't shown.
+  onClearLimit?: (date: string) => Promise<void>;
 }
 
 export interface StopChange {
@@ -97,11 +99,13 @@ export function ItineraryView({
   readOnly = false,
   onChangeStop,
   changeNote,
+  onClearLimit,
 }: Props) {
   const { destination, totals, warnings, score } = itinerary;
   const [dayIndex, setDayIndex] = useState(0);
   // The open "Swap" or "Add a place" list, if any.
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null);
+  const [clearing, setClearing] = useState(false);
   const canChange = !readOnly && onChangeStop !== undefined;
   // A new plan (from a swap, add or re-plan) closes the list.
   useEffect(() => setOpenPanel(null), [itinerary]);
@@ -257,6 +261,25 @@ export function ItineraryView({
           {day.weather && (
             <p className={`day-weather${day.weather.rainy ? " is-rainy" : ""}`}>
               {weatherLabel(day.weather)}
+            </p>
+          )}
+          {day.max_stops !== undefined && (
+            <p className="day-limit">
+              Day {dayNumber} kept light, {day.max_stops} stops max
+              {!readOnly && onClearLimit && (
+                <button
+                  type="button"
+                  className="button-quiet button-small"
+                  aria-label={`Stop keeping Day ${dayNumber} light`}
+                  disabled={clearing}
+                  onClick={() => {
+                    setClearing(true);
+                    void onClearLimit(day.date).finally(() => setClearing(false));
+                  }}
+                >
+                  {clearing ? "Re-planning…" : "Clear"}
+                </button>
+              )}
             </p>
           )}
           {day.items.length > 0 && (

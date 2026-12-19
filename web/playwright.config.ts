@@ -8,6 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
 // never used or disturbed.
 const WEB = "http://127.0.0.1:5183";
 const API = "http://127.0.0.1:8010";
+const GROQ = "http://127.0.0.1:8011"; // a stand-in, see e2e/fake-groq.mjs
 
 export default defineConfig({
   testDir: "e2e",
@@ -25,6 +26,11 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: "node e2e/fake-groq.mjs",
+      url: GROQ,
+      reuseExistingServer: false,
+    },
+    {
       command: "uv run uvicorn api.main:app --host 127.0.0.1 --port 8010",
       cwd: "..",
       url: `${API}/health`,
@@ -36,6 +42,10 @@ export default defineConfig({
         WANDERWISE_ROUTING: "0",
         WANDERWISE_LIVE_INGEST: "0",
         WANDERWISE_EXTRA_CITIES: "",
+        WANDERWISE_LLM_PROVIDER: "groq",
+        WANDERWISE_LLM_MODEL: "openai/gpt-oss-20b",
+        WANDERWISE_GROQ_URL: GROQ,
+        GROQ_API_KEY: "not-a-real-key",
         // Test trips go to a temporary file, never to your own trips or to Postgres.
         DATABASE_URL: "",
         WANDERWISE_DB: join(tmpdir(), `wanderwise-e2e-${process.pid}.db`),

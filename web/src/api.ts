@@ -153,6 +153,41 @@ export async function postProfileFromText(text: string): Promise<ProfileFromText
   return (await resp.json()) as ProfileFromText;
 }
 
+// A version of a trip: its plan and the settings it was made with.
+export interface TripVersion {
+  itinerary: Itinerary;
+  profile: TravelerProfile;
+}
+
+// The answer to a chat message. The server writes `message` from what really changed.
+export type ChatReply =
+  | ({ status: "changed"; message: string; change_id: string } & TripVersion)
+  | { status: "unchanged"; message: string };
+
+async function tripRequest<T>(kind: string, tripId: string, path: string, method: string, body?: object): Promise<T> {
+  const resp = await send(kind, `${API_BASE}/trips/${encodeURIComponent(tripId)}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  if (!resp.ok) throw readableError(kind, resp.status, await resp.text());
+  return (await resp.json()) as T;
+}
+
+export function postChat(tripId: string, message: string): Promise<ChatReply> {
+  return tripRequest("Chat", tripId, "/chat", "POST", { message });
+}
+
+// Back to the exact version before a chat change.
+export function postUndo(tripId: string, changeId: string): Promise<TripVersion> {
+  return tripRequest("Undo", tripId, "/undo", "POST", { change_id: changeId });
+}
+
+// Let a day that was kept light fill up again.
+export function clearDayLimit(tripId: string, date: string): Promise<Itinerary> {
+  return tripRequest("Day limit", tripId, `/days/${encodeURIComponent(date)}/limit`, "DELETE");
+}
+
 // A saved trip's latest plan (the backend keeps every planned trip, re-plans included).
 export async function getTrip(tripId: string): Promise<Itinerary> {
   const resp = await send("Trip", `${API_BASE}/trips/${encodeURIComponent(tripId)}`);

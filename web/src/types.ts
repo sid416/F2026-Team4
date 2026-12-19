@@ -63,6 +63,8 @@ export interface DayWeather {
 export interface ItineraryDay {
   date: string;
   items: ItineraryItem[];
+  // Set when the traveler asked for a lighter day: the most stops it may have.
+  max_stops?: number;
   // The forecast, when the trip is close enough (about 16 days) to have one.
   weather?: DayWeather;
 }

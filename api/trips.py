@@ -30,6 +30,26 @@ CREATE TABLE IF NOT EXISTS trips (
 )
 """
 
+# The version before the last chat change, for Undo. One per trip, with the id of the change
+# it undoes. Any other save removes it, so Undo never throws away a newer change.
+_UNDO_SCHEMA = """
+CREATE TABLE IF NOT EXISTS trip_undo (
+    trip_id    TEXT PRIMARY KEY,
+    change_id  TEXT NOT NULL,
+    request    TEXT NOT NULL,
+    itinerary  TEXT NOT NULL
+)
+"""
+
+_PG_UNDO_SCHEMA = """
+CREATE TABLE IF NOT EXISTS trip_undo (
+    trip_id    TEXT PRIMARY KEY,
+    change_id  TEXT NOT NULL,
+    request    JSONB NOT NULL,
+    itinerary  JSONB NOT NULL
+)
+"""
+
 _PG_SCHEMA = """
 CREATE TABLE IF NOT EXISTS trips (
     trip_id    TEXT PRIMARY KEY,
@@ -55,10 +75,21 @@ class TripStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self.path)
         conn.execute(_SCHEMA)
+        conn.execute(_UNDO_SCHEMA)
         return conn
 
-    def save(self, trip_id: str, request: dict[str, Any], itinerary: dict[str, Any]) -> None:
-        """Insert the trip, or overwrite it if it already exists (re-planning)."""
+    def save(
+        self,
+        trip_id: str,
+        request: dict[str, Any],
+        itinerary: dict[str, Any],
+        undo: dict[str, Any] | None = None,
+    ) -> None:
+        """Insert the trip, or overwrite it if it already exists (re-planning).
+
+        `undo` = {"change_id", "request", "itinerary"} keeps the version this one replaces;
+        without it, an older one is removed.
+        """
         with closing(self._connect()) as conn:
             with conn:
                 conn.execute(
@@ -71,6 +102,33 @@ class TripStore:
                         datetime.now(UTC).isoformat(timespec="seconds"),
                     ),
                 )
+                conn.execute("DELETE FROM trip_undo WHERE trip_id = ?", (trip_id,))
+                if undo:
+                    conn.execute(
+                        "INSERT INTO trip_undo (trip_id, change_id, request, itinerary) "
+                        "VALUES (?, ?, ?, ?)",
+                        (
+                            trip_id,
+                            undo["change_id"],
+                            json.dumps(undo["request"]),
+                            json.dumps(undo["itinerary"]),
+                        ),
+                    )
+
+    def get_undo(self, trip_id: str) -> dict[str, Any] | None:
+        """The version before the last chat change, or None when there is nothing to undo."""
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT change_id, request, itinerary FROM trip_undo WHERE trip_id = ?",
+                (trip_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "change_id": row[0],
+            "request": json.loads(row[1]),
+            "itinerary": json.loads(row[2]),
+        }
 
     def get(self, trip_id: str) -> dict[str, Any] | None:
         """Return {"request": ..., "itinerary": ...}, or None if there is no such trip."""
@@ -111,14 +169,21 @@ class PostgresTripStore:
             with self._lock:
                 if not self._schema_ready:
                     conn.execute(_PG_SCHEMA)
+                    conn.execute(_PG_UNDO_SCHEMA)
                     self._schema_ready = True
         return conn
 
-    def save(self, trip_id: str, request: dict[str, Any], itinerary: dict[str, Any]) -> None:
-        """Insert the trip, or overwrite it if it already exists (re-planning)."""
+    def save(
+        self,
+        trip_id: str,
+        request: dict[str, Any],
+        itinerary: dict[str, Any],
+        undo: dict[str, Any] | None = None,
+    ) -> None:
+        """Insert the trip, or overwrite it if it already exists. `undo` as in TripStore."""
         from psycopg.types.json import Jsonb
 
-        with self._connect() as conn:
+        with self._connect() as conn, conn.transaction():
             conn.execute(
                 "INSERT INTO trips (trip_id, request, itinerary, updated_at) "
                 "VALUES (%s, %s, %s, now()) "
@@ -126,6 +191,29 @@ class PostgresTripStore:
                 "request = EXCLUDED.request, itinerary = EXCLUDED.itinerary, updated_at = now()",
                 (trip_id, Jsonb(request), Jsonb(itinerary)),
             )
+            conn.execute("DELETE FROM trip_undo WHERE trip_id = %s", (trip_id,))
+            if undo:
+                conn.execute(
+                    "INSERT INTO trip_undo (trip_id, change_id, request, itinerary) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (
+                        trip_id,
+                        undo["change_id"],
+                        Jsonb(undo["request"]),
+                        Jsonb(undo["itinerary"]),
+                    ),
+                )
+
+    def get_undo(self, trip_id: str) -> dict[str, Any] | None:
+        """The version before the last chat change, or None when there is nothing to undo."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT change_id, request, itinerary FROM trip_undo WHERE trip_id = %s",
+                (trip_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {"change_id": row[0], "request": row[1], "itinerary": row[2]}
 
     def get(self, trip_id: str) -> dict[str, Any] | None:
         """Return {"request": ..., "itinerary": ...}, or None if there is no such trip."""

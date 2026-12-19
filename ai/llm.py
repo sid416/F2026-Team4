@@ -21,6 +21,7 @@ never planning.
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import requests
@@ -36,8 +37,20 @@ class LLMError(RuntimeError):
     """The model was reached but the call failed."""
 
 
+class LLMBadToolCall(LLMError):
+    """The model tried to call a tool in a way its own server refused."""
+
+
 class LLMUnavailable(LLMError):
     """The model can't be reached at all (server down, model not installed)."""
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """One tool the model chose. `arguments` is its raw JSON text, not checked yet."""
+
+    name: str
+    arguments: str
 
 
 class LLM(Protocol):
@@ -48,6 +61,12 @@ class LLM(Protocol):
         `schema`, when given, is a JSON Schema the reply must follow; providers that support
         structured output enforce it while generating.
         """
+        ...
+
+    def choose_tools(
+        self, messages: list[dict[str, str]], tools: list[dict[str, Any]]
+    ) -> list[ToolCall]:
+        """The tools the model wants to call (OpenAI format), usually one or none."""
         ...
 
 
@@ -96,6 +115,12 @@ class OllamaLLM:
         except (ValueError, KeyError, TypeError) as exc:
             raise LLMError(f"Unexpected response from Ollama: {resp.text[:200]}") from exc
 
+    def choose_tools(
+        self, messages: list[dict[str, str]], tools: list[dict[str, Any]]
+    ) -> list[ToolCall]:
+        # llama3, the default local model, has no tool calling.
+        raise LLMUnavailable("Tool calling needs the Groq provider (GROQ_API_KEY).")
+
 
 class GroqLLM:
     """A model served by Groq's free, OpenAI-compatible API (https://groq.com).
@@ -129,6 +154,36 @@ class GroqLLM:
             # against the schema and retries, so we don't need per-field enforcement here.
             "response_format": {"type": "json_object"},
         }
+        content = self._complete(body).get("content")
+        if not isinstance(content, str):
+            raise LLMError("Unexpected response from Groq: no text in the reply.")
+        return content
+
+    def choose_tools(
+        self, messages: list[dict[str, str]], tools: list[dict[str, Any]]
+    ) -> list[ToolCall]:
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0,
+            "tools": tools,
+            "tool_choice": "auto",
+            # Room for the model's reasoning, which counts as part of the reply.
+            "max_completion_tokens": 2000,
+        }
+        if "gpt-oss" in self.model:  # not every model accepts the setting
+            body["reasoning_effort"] = "low"
+        try:
+            calls = self._complete(body).get("tool_calls") or []
+        except LLMBadToolCall:
+            return []  # the same as choosing nothing
+        try:
+            return [ToolCall(c["function"]["name"], c["function"]["arguments"]) for c in calls]
+        except (KeyError, TypeError) as exc:
+            raise LLMError(f"Unexpected tool call from Groq: {str(calls)[:200]}") from exc
+
+    def _complete(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Send one request and return the reply message."""
         headers = {"Authorization": f"Bearer {self.api_key}"}
         try:
             resp = self._post(
@@ -146,10 +201,12 @@ class GroqLLM:
             raise LLMUnavailable("Groq rejected the API key. Check GROQ_API_KEY.")
         if resp.status_code == 404:
             raise LLMUnavailable(f"Groq has no model named {self.model!r}.")
+        if resp.status_code == 400 and "tool_use_failed" in resp.text:
+            raise LLMBadToolCall(f"Groq refused the model's tool call: {resp.text[:200]}")
         if resp.status_code != 200:
             raise LLMError(f"Groq returned HTTP {resp.status_code}: {resp.text[:200]}")
         try:
-            return resp.json()["choices"][0]["message"]["content"]
+            return dict(resp.json()["choices"][0]["message"])
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"Unexpected response from Groq: {resp.text[:200]}") from exc
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import requests
 
-from ai.llm import GroqLLM, LLMError, LLMUnavailable, OllamaLLM, get_llm
+from ai.llm import GroqLLM, LLMError, LLMUnavailable, OllamaLLM, ToolCall, get_llm
 
 
 class FakeResponse:
@@ -159,3 +159,36 @@ def test_get_llm_rejects_an_unknown_provider(monkeypatch):
     monkeypatch.setenv("WANDERWISE_LLM_PROVIDER", "mystery")
     with pytest.raises(LLMUnavailable, match="Unknown LLM provider"):
         get_llm()
+
+
+TOOLS = [{"type": "function", "function": {"name": "lighten_day", "parameters": {}}}]
+
+
+def test_groq_returns_the_tool_calls():
+    sent = {}
+    tool_call = {"id": "1", "function": {"name": "lighten_day", "arguments": '{"date": "x"}'}}
+
+    def post(url, *, json, headers, timeout):
+        sent.update(json)
+        message = {"content": None, "tool_calls": [tool_call]}
+        return FakeResponse(payload={"choices": [{"message": message}]})
+
+    calls = GroqLLM(api_key="sk-x", post=post).choose_tools([], TOOLS)
+
+    assert calls == [ToolCall("lighten_day", '{"date": "x"}')]
+    assert sent["tools"] == TOOLS
+    assert "response_format" not in sent  # JSON mode and tools don't go together
+
+
+def test_groq_may_choose_no_tool():
+    assert GroqLLM(api_key="sk-x", post=lambda *a, **k: _groq_ok("hi")).choose_tools([], []) == []
+
+
+def test_a_tool_call_groq_refuses_counts_as_none():
+    refused = FakeResponse(400, text='{"error": {"code": "tool_use_failed"}}')
+    assert GroqLLM(api_key="sk-x", post=lambda *a, **k: refused).choose_tools([], TOOLS) == []
+
+
+def test_ollama_has_no_tool_calling():
+    with pytest.raises(LLMUnavailable):
+        OllamaLLM().choose_tools([], TOOLS)

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ai.llm import ToolCall
+
 INTERESTS = ["food", "history", "art", "architecture", "nature", "nightlife", "shopping"]
 
 
@@ -35,4 +37,21 @@ class FakeLLM:
 
     def chat(self, messages, schema=None) -> str:
         self.calls.append({"messages": [dict(m) for m in messages], "schema": schema})
+        return self.replies.pop(0)
+
+
+def call(name: str, **arguments: Any) -> list[ToolCall]:
+    """One well-formed tool call."""
+    return [ToolCall(name, json.dumps(arguments))]
+
+
+class FakeToolLLM:
+    """Returns the scripted lists of tool calls in order and records what it was sent."""
+
+    def __init__(self, *replies: list[ToolCall]):
+        self.replies = list(replies)
+        self.calls: list[dict[str, Any]] = []
+
+    def choose_tools(self, messages, tools) -> list[ToolCall]:
+        self.calls.append({"messages": messages, "tools": tools})
         return self.replies.pop(0)

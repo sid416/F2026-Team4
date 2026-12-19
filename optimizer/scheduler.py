@@ -189,6 +189,26 @@ def must_sees(
     return [place["id"] for place in chosen]
 
 
+def must_see_ids(
+    places: list[dict[str, Any]],
+    profile: dict[str, Any],
+    category_map: dict[str, list[str]],
+    days: int,
+) -> list[str]:
+    """The must-sees of a trip that is already planned, by the same rules as schedule()."""
+    rejected = set(profile.get("feedback", {}).get("rejected", []))
+    candidates = {
+        place["id"]
+        for place in places
+        if place["id"] not in rejected
+        and not is_not_a_sight(place)
+        and must_see_eligible(place, profile.get("interests", {}), category_map)
+        and score(place, profile, category_map) > 0
+    }
+    popularity = {place["id"]: float(place.get("popularity", 0.0)) for place in places}
+    return must_sees(places, candidates, popularity, days)
+
+
 def _metres(a: dict[str, Any], b: dict[str, Any]) -> float:
     """Straight-line distance between two places, in metres."""
     lat1, lat2 = math.radians(a["lat"]), math.radians(b["lat"])
@@ -339,6 +359,7 @@ def schedule(
     weather: dict[str, dict] | None = None,
     must_visit_on: dict[str, str] | None = None,
     keep_days: dict[str, list[dict[str, Any]]] | None = None,
+    day_limits: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Produce an itinerary matching the existing JSON contract.
 
@@ -354,6 +375,10 @@ def schedule(
     place on a given day (the day of the stop it replaces); it goes on a later day only if
     that day has no room, never on an earlier one. A picked place that fits nowhere is named
     in a warning.
+
+    `day_limits` = {date: most stops} keeps a day light ("day 2 is too tiring"): it never
+    gets more stops than that, and the last places on it go to the stops the traveler is
+    keeping there, not to something new. The day carries its limit as `max_stops`.
 
     `weather` is {date: {"summary", "rainy", ...}} from the Data team's forecast. On a rainy
     day, outdoor stops (parks, viewpoints, markets...) are worth less, so indoor ones fill
@@ -525,6 +550,7 @@ def schedule(
     unknown_costs = 0
     estimated_costs = 0
 
+    day_limits = day_limits or {}
     weather = weather or {}
     from ingest.weather import is_outdoor
 
@@ -569,6 +595,8 @@ def schedule(
             day_out = {"date": day, "items": kept[day]}
             if weather.get(day):
                 day_out["weather"] = weather[day]
+            if day in day_limits:
+                day_out["max_stops"] = day_limits[day]
             days_out.append(day_out)
             continue
 
@@ -584,11 +612,25 @@ def schedule(
         interests_today: Counter = Counter()
         meals_today: set[str] = set()
 
-        while len(items) < MAX_STOPS_PER_DAY:
+        stop_limit = min(MAX_STOPS_PER_DAY, day_limits.get(day, MAX_STOPS_PER_DAY))
+        # The stops asked for on this day, when it has a limit.
+        wanted = (
+            {pid for pid, on in must_visit_on.items() if on == day and pid not in rejected}
+            if day in day_limits
+            else set()
+        )
+
+        while len(items) < stop_limit:
             options = []
+            # Nothing new once every place left on the day is needed for a wanted stop.
+            waiting_for = wanted - used
+            only_wanted = len(waiting_for) >= stop_limit - len(items)
 
             for place in candidates:
                 if place["id"] in used:
+                    continue
+
+                if only_wanted and place["id"] not in waiting_for:
                     continue
 
                 # A picked place asked for on a later day waits for that day.
@@ -785,6 +827,8 @@ def schedule(
         day_out = {"date": day, "items": items}
         if weather.get(day):
             day_out["weather"] = weather[day]
+        if day in day_limits:
+            day_out["max_stops"] = day_limits[day]
         days_out.append(day_out)
 
     placed = sum(len(day["items"]) for day in days_out)
@@ -805,6 +849,8 @@ def schedule(
         listed = ", ".join(names[pid] for pid in pushed_out)
         warnings.append(
             f"To make room for the place you picked, {listed} no longer fits that day."
+            if must_visit
+            else f"{listed} no longer fits that day."
         )
 
     if estimated_travel:
@@ -959,6 +1005,7 @@ def plan_itinerary(
     trip_id: str | None = None,
     must_visit_on: dict[str, str] | None = None,
     keep_days: dict[str, list[dict[str, Any]]] | None = None,
+    day_limits: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Adapter used by the FastAPI endpoints (same signature as the old stub).
 
@@ -1007,6 +1054,7 @@ def plan_itinerary(
         must_visit_on=must_visit_on,
         # Days the traveler did not touch stay exactly as they were.
         keep_days=keep_days,
+        day_limits=day_limits,
     )
 
     # Real walking times for the legs the plan uses (OSRM, one request per day). A day keeps

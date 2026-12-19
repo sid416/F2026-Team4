@@ -4,6 +4,9 @@ Endpoints:
     POST /plan                      profile + destination + dates -> Itinerary (saved as a trip)
     GET  /trips/{trip_id}           the trip's current Itinerary
     POST /trips/{trip_id}/feedback  record accepted/rejected places, re-plan, return the Itinerary
+    POST /trips/{trip_id}/chat      "day 2 is too tiring" -> one checked change, re-planned
+    POST /trips/{trip_id}/undo      back to the version before the last chat change
+    DELETE /trips/{trip_id}/days/{day}/limit  stop keeping a lightened day light
     GET  /trips/{trip_id}/suggestions  up to 5 places to swap in for a stop or add to a day
     POST /profile/from-text         free-text trip description -> TravelerProfile (via /ai)
 
@@ -17,6 +20,9 @@ original baseline.
 
 from __future__ import annotations
 
+import logging
+import uuid
+from copy import deepcopy
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
@@ -27,6 +33,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from ai import LLM, LLMError, LLMUnavailable, ProfileExtractionError, extract_profile, get_llm
+from ai.trip_tools import BadToolCall, choose_tool, read_call
+from api import trip_chat
 from api.contracts import validate
 from api.trips import open_store
 from ingest.catalog import CityFetchFailed, CityNotAvailable
@@ -61,6 +69,8 @@ def llm_unavailable(_request: Request, exc: LLMUnavailable) -> JSONResponse:
 _DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "wanderwise.db"
 # Postgres when DATABASE_URL is set (trips survive redeploys), else SQLite on disk.
 store = open_store(_DEFAULT_DB)
+chat_limit = trip_chat.RateLimit()
+log = logging.getLogger(__name__)
 
 
 class PlanRequest(BaseModel):
@@ -80,6 +90,14 @@ class Feedback(BaseModel):
 
 class ProfileText(BaseModel):
     text: str
+
+
+class ChatMessage(BaseModel):
+    message: str
+
+
+class UndoRequest(BaseModel):
+    change_id: str
 
 
 MAX_PROFILE_TEXT = 2000  # characters; a trip description, not an essay
@@ -132,6 +150,7 @@ def _build_itinerary(
             trip_id=trip_id,
             must_visit_on=must_visit_on,
             keep_days=keep_days,
+            day_limits=request.get("day_limits"),
         )
     except CityNotAvailable as exc:  # CityFetchFailed is a CityNotAvailable too
         raise _city_errors(exc) from exc
@@ -249,12 +268,21 @@ def give_feedback(trip_id: str, feedback: Feedback) -> dict[str, Any]:
     if feedback.date is not None and not _is_iso_date(feedback.date):
         raise HTTPException(status_code=422, detail="date must be YYYY-MM-DD.")
 
-    trip = _load_trip(trip_id)
-    request = trip["request"]
+    request, itinerary = _replan(_load_trip(trip_id), feedback)
+    store.save(trip_id, request, itinerary)
+    return itinerary
+
+
+def _replan(trip: dict[str, Any], feedback: Feedback) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(request, itinerary) after the feedback. Nothing is saved, and `trip` is left as it was."""
+    request = deepcopy(trip["request"])
     profile = request["profile"]
     profile["feedback"] = _merge_feedback(profile.get("feedback", {}), feedback)
 
     previous = trip["itinerary"]
+    # Adding a place to a day kept light makes room for it, rather than pushing a stop out.
+    if feedback.date in request.get("day_limits", {}):
+        request["day_limits"][feedback.date] += len(feedback.accepted)
     must_visit_on = _swap_days(previous, feedback)
     if feedback.date:
         must_visit_on.update({pid: feedback.date for pid in feedback.accepted})
@@ -271,10 +299,126 @@ def give_feedback(trip_id: str, feedback: Feedback) -> dict[str, Any]:
                 if item["place_id"] not in feedback.rejected:
                     must_visit_on.setdefault(item["place_id"], day["date"])
     itinerary = _build_itinerary(
-        request, trip_id=trip_id, must_visit_on=must_visit_on, keep_days=keep_days
+        request, trip_id=previous["trip_id"], must_visit_on=must_visit_on, keep_days=keep_days
+    )
+    return request, itinerary
+
+
+def _replan_day(
+    trip: dict[str, Any], day: str, *, limit: int | None, stops: list[str]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(request, itinerary) with one day re-planned around `stops`, with at most `limit` stops
+    on it (None: no limit). Every other day stays exactly as it was. Nothing is saved."""
+    request = deepcopy(trip["request"])
+    limits = request.setdefault("day_limits", {})
+    if limit is None:
+        limits.pop(day, None)
+    else:
+        limits[day] = limit
+    previous = trip["itinerary"]
+    itinerary = _build_itinerary(
+        request,
+        trip_id=previous["trip_id"],
+        must_visit_on={pid: day for pid in stops},
+        keep_days={d["date"]: d["items"] for d in previous["days"] if d["date"] != day},
+    )
+    return request, itinerary
+
+
+@app.delete("/trips/{trip_id}/days/{day}/limit")
+def clear_day_limit(trip_id: str, day: str) -> dict[str, Any]:
+    """Stop keeping a day light: its stops stay, and the free time may be filled again."""
+    trip = _load_trip(trip_id)
+    if day not in trip["request"].get("day_limits", {}):
+        raise HTTPException(status_code=404, detail="That day has no stop limit.")
+    items = next(d["items"] for d in trip["itinerary"]["days"] if d["date"] == day)
+    request, itinerary = _replan_day(
+        trip, day, limit=None, stops=[item["place_id"] for item in items]
     )
     store.save(trip_id, request, itinerary)
     return itinerary
+
+
+@app.post("/trips/{trip_id}/chat")
+def chat(
+    trip_id: str, body: ChatMessage, llm: Annotated[LLM, Depends(get_llm)]
+) -> dict[str, Any]:
+    """Change the trip from a message such as "day 2 is too tiring".
+
+    The model only picks a tool; the planner makes the change. Returns {"status": "changed",
+    "message", "itinerary", "profile", "change_id"} or, when nothing changed, {"status":
+    "unchanged", "message"}. The message is written here, never by the model.
+    """
+    text = body.message.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Write what you'd like to change.")
+    if len(text) > trip_chat.MAX_MESSAGE:
+        raise HTTPException(
+            status_code=422, detail=f"Please keep it under {trip_chat.MAX_MESSAGE} characters."
+        )
+    itinerary = _load_trip(trip_id)["itinerary"]
+    if not chat_limit.allow(trip_id):
+        raise HTTPException(
+            status_code=429,
+            detail="That's a lot of messages at once. Please wait a minute and try again.",
+        )
+    try:
+        calls = choose_tool(text, itinerary, llm)
+    except LLMUnavailable:
+        raise  # 503, see llm_unavailable
+    except LLMError as exc:
+        log.warning("Trip chat: the model failed: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="The trip assistant couldn't answer just now. Nothing changed.",
+        ) from exc
+
+    if len(calls) > 1:
+        return {"status": "unchanged", "message": trip_chat.ONE_AT_A_TIME}
+    # The trip may have changed while the model was thinking: check and change the latest one.
+    trip = _load_trip(trip_id)
+    try:
+        if not calls:
+            raise BadToolCall("No tool chosen.")
+        name, arguments = read_call(calls[0], trip["itinerary"])
+    except BadToolCall as exc:
+        log.info("Trip chat: %s", exc)
+        return {"status": "unchanged", "message": trip_chat.NOT_UNDERSTOOD}
+
+    try:
+        if name == "lighten_day":
+            request, after = trip_chat.lighten(trip, arguments["date"], _replan_day)
+        else:
+            request, after = _replan(trip, Feedback(rejected=[arguments["place_id"]]))
+    except trip_chat.Refused as exc:
+        return {"status": "unchanged", "message": str(exc)}
+
+    message = trip_chat.summary(trip["itinerary"], after)
+    if message is None:
+        return {"status": "unchanged", "message": "That wouldn't change anything in this trip."}
+    change_id = str(uuid.uuid4())
+    store.save(trip_id, request, after, undo={"change_id": change_id, **trip})
+    return {
+        "status": "changed",
+        "message": message,
+        "itinerary": after,
+        "profile": request["profile"],
+        "change_id": change_id,
+    }
+
+
+@app.post("/trips/{trip_id}/undo")
+def undo(trip_id: str, body: UndoRequest) -> dict[str, Any]:
+    """Put back the exact version before the last chat change (not a re-plan)."""
+    _load_trip(trip_id)
+    previous = store.get_undo(trip_id)
+    if previous is None or previous["change_id"] != body.change_id:
+        raise HTTPException(
+            status_code=409,
+            detail="The trip has changed since then, so this can't be undone any more.",
+        )
+    store.save(trip_id, previous["request"], previous["itinerary"])
+    return {"itinerary": previous["itinerary"], "profile": previous["request"]["profile"]}
 
 
 @app.get("/trips/{trip_id}/suggestions")

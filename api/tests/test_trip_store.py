@@ -98,3 +98,16 @@ def test_a_database_url_that_is_not_postgres_is_refused(tmp_path):
 def test_creating_a_postgres_store_does_not_connect():
     """The API must start even while the database is asleep or unreachable."""
     PostgresTripStore("postgresql://nobody@127.0.0.1:1/none")  # no error: nothing connected
+
+
+def test_undo_version_is_kept_until_the_next_save(store):
+    trip_id = str(uuid.uuid4())
+    store.save(trip_id, REQUEST, ITINERARY)
+    assert store.get_undo(trip_id) is None
+
+    before = {"change_id": "c1", "request": REQUEST, "itinerary": ITINERARY}
+    store.save(trip_id, REQUEST, {**ITINERARY, "score": 0.9}, undo=before)
+    assert store.get_undo(trip_id) == before
+
+    store.save(trip_id, REQUEST, ITINERARY)
+    assert store.get_undo(trip_id) is None

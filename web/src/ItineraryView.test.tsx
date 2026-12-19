@@ -99,6 +99,23 @@ describe("ItineraryView", () => {
     expect(screen.getByText(/Budget in EUR not applied: prices here are in JPY/)).toBeTruthy();
   });
 
+  it("shows a day's stop limit, with a way to clear it", () => {
+    const light = { ...itinerary, days: [{ ...itinerary.days[0], max_stops: 4 }] };
+    const onClearLimit = vi.fn(async () => {});
+    renderPlan(null, { itinerary: light, onClearLimit });
+
+    expect(screen.getByText(/Day 1 kept light, 4 stops max/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop keeping Day 1 light" }));
+    expect(onClearLimit).toHaveBeenCalledWith("2030-05-01");
+  });
+
+  it("shows the limit but no Clear button on a shared trip", () => {
+    const light = { ...itinerary, days: [{ ...itinerary.days[0], max_stops: 4 }] };
+    renderPlan(null, { itinerary: light, readOnly: true, onClearLimit: vi.fn() });
+    expect(screen.getByText(/4 stops max/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Stop keeping/ })).toBeNull();
+  });
+
   it("labels every stop's opening-hours confidence, including verified ones", () => {
     renderPlan(null);
     const stops = within(screen.getByRole("region", { name: /Day 1/ }));

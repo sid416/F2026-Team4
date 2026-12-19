@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { ApiError, getTrip, postFeedback, postPlan } from "./api";
-import type { Feedback } from "./api";
+import { ApiError, clearDayLimit, getTrip, postFeedback, postPlan } from "./api";
+import type { Feedback, TripVersion } from "./api";
 import { auth } from "./auth";
 import type { User } from "./auth";
 import { formatDateRange, prettifyPlaceId } from "./format";
@@ -16,6 +16,7 @@ import { PreferenceForm } from "./PreferenceForm";
 import { navigate, useRoute } from "./route";
 import { savedTrips } from "./savedTrips";
 import { SharedTrip } from "./SharedTrip";
+import { TripChat } from "./TripChat";
 import type { SavedTrip } from "./savedTrips";
 import type { Itinerary, PlanRequest } from "./types";
 
@@ -244,6 +245,30 @@ export function App() {
     );
   }
 
+  // A plan the chat made, or the one its Undo brought back.
+  function showChatPlan({ itinerary: plan, profile }: TripVersion) {
+    // The traveler may have opened another trip while this one was being changed.
+    setItinerary((current) => (current?.trip_id === plan.trip_id ? plan : current));
+    setLastRequest((request) => request && { ...request, profile });
+    const stops = new Set(plan.days.flatMap((day) => day.items.map((item) => item.place_id)));
+    setRejected((ids) => ids.filter((id) => stops.has(id)));
+    setLastRemoved(null);
+    setReplanError(null);
+    setChangeNote(null);
+  }
+
+  async function handleClearLimit(date: string) {
+    if (!itinerary) return;
+    const number = itinerary.days.findIndex((day) => day.date === date) + 1;
+    try {
+      setItinerary(await clearDayLimit(itinerary.trip_id, date));
+      setLastRemoved(null);
+      setChangeNote({ text: `Day ${number} is no longer kept light.`, ok: true });
+    } catch (err) {
+      setChangeNote({ text: `Couldn't change Day ${number}: ${sentence(err)}`, ok: false });
+    }
+  }
+
   function openForm() {
     setFormOpen(true);
     requestAnimationFrame(() => {
@@ -336,22 +361,26 @@ export function App() {
           {submitting ? (
             <PlanningMessage city={planningFor} />
           ) : itinerary ? (
-            <ItineraryView
-              itinerary={itinerary}
-              request={lastRequest}
-              rejected={rejected}
-              onToggleReject={toggleReject}
-              onReplan={handleReplan}
-              replanning={replanning}
-              lastRemoved={lastRemoved}
-              replanError={replanError}
-              onUndo={handleUndo}
-              undoing={undoing}
-              save={saveControl}
-              shareUrl={shareLink(itinerary.trip_id)}
-              onChangeStop={handleChangeStop}
-              changeNote={changeNote}
-            />
+            <>
+              <ItineraryView
+                itinerary={itinerary}
+                request={lastRequest}
+                rejected={rejected}
+                onToggleReject={toggleReject}
+                onReplan={handleReplan}
+                replanning={replanning}
+                lastRemoved={lastRemoved}
+                replanError={replanError}
+                onUndo={handleUndo}
+                undoing={undoing}
+                save={saveControl}
+                shareUrl={shareLink(itinerary.trip_id)}
+                onChangeStop={handleChangeStop}
+                changeNote={changeNote}
+                onClearLimit={handleClearLimit}
+              />
+              <TripChat key={itinerary.trip_id} itinerary={itinerary} onPlan={showChatPlan} />
+            </>
           ) : (
             !error &&
             !destinationError && (

@@ -1299,6 +1299,8 @@ select {
   .remove-button,
   .replan-bar,
   .legend,
+  .trip-chat,
+  .day-limit button,
   .notice {
     display: none !important;
   }
@@ -2246,6 +2248,45 @@ a.button-secondary {
 .add-stop-button {
   margin-top: var(--space-1);
   margin-left: calc(36px + var(--space-3) - var(--space-2));
+}
+
+/* ---- Change this trip (chat) and days kept light ---- */
+
+.trip-chat {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.trip-chat-title {
+  font-size: 18px;
+}
+
+.trip-chat-form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.trip-chat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.trip-chat-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.day-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ok-ink);
 }
 
 .notice-warn {
