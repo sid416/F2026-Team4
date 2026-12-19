@@ -1,0 +1,36 @@
+{
+  "label": "plain LLM (gpt-oss-20b via Groq)",
+  "city": "paris",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "reasoning_effort": "low",
+  "max_completion_tokens": 6000,
+  "fetched_at": "2026-12-19T14:48:25Z",
+  "prompt": [
+    {
+      "role": "system",
+      "content": "You are a travel planner."
+    },
+    {
+      "role": "user",
+      "content": "Plan a 3-day trip to Paris, France for one traveler.\n\nDays: Tuesday 2027-04-06, Wednesday 2027-04-07, Thursday 2027-04-08\nEach day runs from 09:30 to 22:00.\nInterests (0 = none, 1 = strongest): food 0.9, history 0.8, art 0.5, architecture 0.7, nature 0.4, nightlife 0.2, shopping 0.1\nPace (0 = very relaxed, 1 = packed): 0.4\nLongest walk between two stops: 20 minutes\nBudget for the whole trip (entry tickets and meals): 1200 EUR\nDietary needs: vegetarian\n\nUse real, specific places, including for meals. Only plan a stop when the place is open, and\nleave time to travel between stops.\n\nReply with JSON only, in this shape:\n{\"days\": [{\"date\": \"2027-04-06\", \"stops\": [{\"name\": \"name in English\",\n\"local_name\": \"name in the local language, as on a map\", \"start\": \"HH:MM\", \"end\": \"HH:MM\",\n\"travel_mode\": \"none, walk, transit or taxi\", \"price\": 0}]}]}\n\ntravel_mode is how the traveler gets there from the previous stop (\"none\" for the first stop\nof a day). price is the estimated cost for one person in EUR."
+    }
+  ],
+  "used_attempt": 2,
+  "attempts": [
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": null,
+      "problems": [
+        "Groq returned HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}"
+      ],
+      "raw": "{\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}}\n"
+    },
+    {
+      "reasoning_effort": "low",
+      "added_to_prompt": null,
+      "problems": [],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Breakfast at Le Pain Quotidien\",\"local_name\":\"Le Pain Quotidien\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"Notre-Dame Cathedral\",\"local_name\":\"Cathédrale Notre-Dame de Paris\",\"start\":\"10:45\",\"end\":\"12:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Lunch at L'As du Fallafel\",\"local_name\":\"L'As du Fallafel\",\"start\":\"12:15\",\"end\":\"13:15\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Louvre Museum\",\"local_name\":\"Musée du Louvre\",\"start\":\"13:45\",\"end\":\"16:30\",\"travel_mode\":\"transit\",\"price\":17},{\"name\":\"Afternoon tea at Angelina\",\"local_name\":\"Angelina\",\"start\":\"16:45\",\"end\":\"17:30\",\"travel_mode\":\"walk\",\"price\":20},{\"name\":\"Seine River Cruise\",\"local_name\":\"Croisière sur la Seine\",\"start\":\"18:00\",\"end\":\"19:30\",\"travel_mode\":\"transit\",\"price\":25},{\"name\":\"Dinner at Le Relais de l'Entrecôte\",\"local_name\":\"Le Relais de l'Entrecôte\",\"start\":\"20:00\",\"end\":\"21:30\",\"travel_mode\":\"walk\",\"price\":35}]} ,{\"date\":\"2027-04-07\",\"stops\":[{\"name\":\"Breakfast at Café de Flore\",\"local_name\":\"Café de Flore\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"Musée d'Orsay\",\"local_name\":\"Musée d'Orsay\",\"start\":\"10:45\",\"end\":\"12:30\",\"travel_mode\":\"transit\",\"price\":14},{\"name\":\"Lunch at L'Atelier de Joël Robuchon\",\"local_name\":\"L'Atelier de Joël Robuchon\",\"start\":\"13:00\",\"end\":\"14:00\",\"travel_mode\":\"walk\",\"price\":30},{\"name\":\"Walk through Luxembourg Gardens\",\"local_name\":\"Jardin du Luxembourg\",\"start\":\"14:15\",\"end\":\"15:15\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Visit Sainte-Chapelle\",\"local_name\":\"Sainte-Chapelle\",\"start\":\"15:30\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":10},{\"name\":\"Explore Le Marais\",\"local_name\":\"Le Marais\",\"start\":\"17:00\",\"end\":\"18:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Dinner at Le Potager du Marais\",\"local_name\":\"Le Potager du Marais\",\"start\":\"19:00\",\"end\":\"20:30\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Nightlife at Le Comptoir Général\",\"local_name\":\"Le Comptoir Général\",\"start\":\"21:00\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":15}]} ,{\"date\":\"2027-04-08\",\"stops\":[{\"name\":\"Breakfast at Du Pain et des Idées\",\"local_name\":\"Du Pain et des Idées\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":10},{\"name\":\"Arc de Triomphe\",\"local_name\":\"Arc de Triomphe\",\"start\":\"10:45\",\"end\":\"11:45\",\"travel_mode\":\"walk\",\"price\":12},{\"name\":\"Lunch at L'As du Fallafel\",\"local_name\":\"L'As du Fallafel\",\"start\":\"12:15\",\"end\":\"13:15\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Montmartre & Sacré-Cœur\",\"local_name\":\"Montmartre & Basilique du Sacré-Cœur\",\"start\":\"13:45\",\"end\":\"15:30\",\"travel_mode\":\"transit\",\"price\":0},{\"name\":\"Afternoon tea at Ladurée\",\"local_name\":\"Ladurée\",\"start\":\"15:45\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":20},{\"name\":\"Visit Musée de l'Orangerie\",\"local_name\":\"Musée de l'Orangerie\",\"start\":\"17:00\",\"end\":\"18:30\",\"travel_mode\":\"transit\",\"price\":12},{\"name\":\"Dinner at Le Cinq\",\"local_name\":\"Le Cinq\",\"start\":\"19:00\",\"end\":\"20:30\",\"travel_mode\":\"walk\",\"price\":70},{\"name\":\"Night stroll along Champs-Élysées\",\"local_name\":\"Champs-Élysées\",\"start\":\"21:00\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":0}]}]}"
+    }
+  ]
+}

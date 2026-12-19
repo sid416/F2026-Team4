@@ -37,7 +37,7 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
   - Backend: `uv run pytest -q` (583 pass; 5 Postgres-only tests skip without a database).
   - Frontend: `cd web; npx vitest run` (129 pass). Type check: `npm run typecheck`. Lint: `uv run ruff check .`
 
-## State of the fork (main = `edddb26`)
+## State of the fork (main = `b479cc7`)
 
 Newest first.
 
@@ -75,6 +75,7 @@ Newest first.
 2. **#16** "Better than ChatGPT" comparison (closed places, budget, walking, must-sees).
 3. **#17** Chat to edit a trip ("day 2 is too tiring") using Groq tool calling.
 4. Smaller items:
+   - Missing famous places in saved data (Central Park, the Met, MoMA, Casa Batlló, Meiji Shrine)
    - #6 desktop re-plan drops stops marked for removal (check it still happens)
    - #9 Wikipedia slowness
    - #10 cap Geoapify categories to save credits

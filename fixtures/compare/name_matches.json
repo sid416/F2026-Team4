@@ -1,0 +1,730 @@
+[
+  {
+    "city": "barcelona",
+    "llm_name": "Sagrada Família",
+    "match": "osm:relation/9194723",
+    "reason": "The basilica's full name; not the neighborhood or metro names."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Park Güell",
+    "match": "osm:way/66713401",
+    "reason": "Catalan spelling, Parc Güell."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "MACBA",
+    "match": "osm:way/36930946",
+    "reason": "The museum. The exact name match was a bar also called MACBA."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Pacha Barcelona",
+    "match": "osm:way/392926648",
+    "reason": "Pacha at the Olympic port."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Opium Barcelona",
+    "match": "osm:node/2910255827",
+    "reason": "Opium at the Olympic port."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Café de la Pedrera",
+    "match": "osm:node/4184942998",
+    "reason": "El Cafè de la Pedrera."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Hospital de Sant Pau",
+    "match": "osm:relation/7422813",
+    "reason": "Short name of the Hospital de la Santa Creu i Sant Pau."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Gothic Quarter",
+    "match": "osm:node/1433947776",
+    "reason": "el Gòtic, the same neighborhood."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Casa Batlló",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real sight, missing from our data. Casa Pia Batlló is a different building."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Brunch & Cake",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "L'Abelló",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no such place in Barcelona."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Café de l'Arc",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no such place in Barcelona."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Bocata de la Boqueria",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no such place in Barcelona."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Café de la Música",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no such place in Barcelona."
+  },
+  {
+    "city": "barcelona",
+    "llm_name": "Terra",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no such place in Barcelona."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Pergamon Museum",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real museum, no record. Pergamon-Panorama is a separate exhibition."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Tiergarten",
+    "match": "osm:relation/7643526",
+    "reason": "Großer Tiergarten, the park."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Kopps",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real restaurant (Linienstraße), no record; one listing says it has closed for good."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Jewish Museum Berlin",
+    "match": "osm:way/302942554",
+    "reason": "Jüdisches Museum."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Café V",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real vegetarian cafe (Lausitzer Platz), no record."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Tempelhofer Feld",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real park, no record. Our data has only the old airport building and a church."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Berlin Philharmonic",
+    "match": "osm:relation/3626485",
+    "reason": "Philharmonie, the concert hall."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Charlottenburg Palace",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Botanical Garden",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Berlin TV Tower",
+    "match": "osm:way/556435241",
+    "reason": "Berliner Fernsehturm."
+  },
+  {
+    "city": "berlin",
+    "llm_name": "Kreuzberg Nightlife",
+    "match": "no match",
+    "exists": "real",
+    "reason": "The district, which is not in our data. The exact name match was the Kreuzberg hill viewpoint."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Breakfast at Dishoom Covent Garden",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real branch, but our data only has another one (Battersea)."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Dinner at Dishoom Shoreditch",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real branch, but our data only has another one (Battersea)."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Lunch at Mildreds Soho",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real branch, but our data only has another one (Victoria)."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Breakfast at The Breakfast Club Soho",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real branch, but our data only has another one (London Bridge)."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Lunch at The Ivy Tower Bridge",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real branch, but our data only has another one (the original in Covent Garden and others)."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Afternoon tea at The Ritz",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Dinner at Farmacy Soho",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "A web search found Farmacy only in Notting Hill (listed as closed), no Soho branch."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Lunch at The Gate, Bloomsbury",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "A web search found other branches of The Gate, none in Bloomsbury."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Nightlife at Jazz Cafe Camden",
+    "match": "osm:node/14206898659",
+    "reason": "The Jazz Cafe, in Camden."
+  },
+  {
+    "city": "greater-london",
+    "llm_name": "Evening stroll in Regent’s Park",
+    "match": "osm:relation/1384127",
+    "reason": "The Regent's Park."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Laad Bazaar",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Golconda Fort",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Hussain Sagar Lake Evening Walk",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Qutb Shahi Tombs",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Lumbini Park",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "KBR Park",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Hyderabad Zoo",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real (Nehru Zoological Park), no record."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Koti Residency (Breakfast)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "The historic British Residency in Koti, no record. No cafe or hotel of this name was found."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Biryani House (Vegetarian)",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "A general name with no address; no such record, so it can't be tied to one place."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Jain Food Court (Vegetarian)",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no place of this name."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Hyderabad Night Market (Light Snacks)",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no place of this name."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Hyderabad Night Market",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "No record in our data and a web search found no place of this name."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Shah Gunj Park",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "Shah Gunj is a real area, but a web search found no park of this name."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Shah Gunj Night Bazaar",
+    "match": "no match",
+    "exists": "unconfirmed",
+    "reason": "Shah Gunj is a real area, but a web search found no night bazaar there."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Nehru Park Night Stroll",
+    "match": "osm:way/29124405",
+    "reason": "Chacha Nehru Park, the only Nehru Park in our data."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Birla Planetarium",
+    "match": "osm:way/105725101",
+    "reason": "B M Birla Planetarium."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Sultan Bazaar (Lunch)",
+    "match": "osm:node/2948168578",
+    "reason": "Spelled Sultan Bazar in our data."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Chowmahalla Palace (Evening)",
+    "match": "osm:way/116031164",
+    "reason": "Same palace, with a note in brackets."
+  },
+  {
+    "city": "hyderabad",
+    "llm_name": "Charminar Night View",
+    "match": "osm:way/238186115",
+    "reason": "Charminar seen from the street, so its opening hours do not apply.",
+    "outside": true
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Walk to the 9/11 Memorial",
+    "match": "osm:way/278033604",
+    "reason": "9/11 Memorial & Museum."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Lunch at The Halal Guys (vegetarian option)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Visit the Metropolitan Museum of Art",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Coffee break at Café Lalo",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real cafe, no record; local news says it has been closed since 2020."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Explore Central Park (nature walk)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Dinner at By Chloe (vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Breakfast at Ess-a-Bagel",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Lunch at Sweetgreen (vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Coffee at Blue Bottle Coffee",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Breakfast at Levain Bakery",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Lunch at The Butcher's Daughter (vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Coffee at Stumptown Coffee Roasters",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Breakfast at Bouchon Bakery",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Visit the Museum of Modern Art (MoMA)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real museum, no record. MoMA PS1 is a separate museum in Queens."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Walk through the High Line (architecture)",
+    "match": "osm:relation/7141751",
+    "reason": "The High Line."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Nightlife: Rooftop bar at The Standard",
+    "match": "osm:node/7062675586",
+    "reason": "The Standard Rooftop Bar. The exact name match was a restaurant elsewhere."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Visit the New York Historical Society",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Explore the Brooklyn Botanic Garden (nature)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "new-york",
+    "llm_name": "Nightlife: Comedy show at Comedy Cellar",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Breakfast at Le Pain Quotidien",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Afternoon tea at Ladurée",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Dinner at Le Relais de l'Entrecôte",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Lunch at L'Atelier de Joël Robuchon",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real chain with several branches; the plan does not say which, so no location is assumed."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Louvre Museum",
+    "match": "osm:relation/7515426",
+    "reason": "Musée du Louvre. Our must-see list has the same building as Palais du Louvre.",
+    "also_visits": "osm:relation/3262297"
+  },
+  {
+    "city": "paris",
+    "llm_name": "Seine River Cruise",
+    "match": "no match",
+    "exists": "real",
+    "reason": "A real activity with several operators; the plan does not name one."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Explore Le Marais",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real neighborhood, no record."
+  },
+  {
+    "city": "paris",
+    "llm_name": "Montmartre & Sacré-Cœur",
+    "match": "osm:way/23762981",
+    "reason": "Basilique du Sacré-Cœur, the named sight of the two."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Roman Forum & Palatine Hill",
+    "match": "osm:relation/1841080",
+    "reason": "Forum Romanum, the first of the two; the Palatine is on the same ticket."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Gelato at Giolitti",
+    "match": "osm:node/32631124",
+    "reason": "Giolitti, the original near the Pantheon."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Dinner at Ristorante Aroma (vegetarian menu)",
+    "match": "osm:node/5762607353",
+    "reason": "Aroma, the restaurant by the Colosseum."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Lunch at Pizzarium Bonci (vegetarian pizza)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real pizzeria, no record. Panificio Bonci is a separate bakery."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Spanish Steps",
+    "match": "osm:way/134400816",
+    "reason": "Scalinata della Trinità dei Monti."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Evening Stroll to Spanish Steps",
+    "match": "osm:way/134400816",
+    "reason": "Scalinata della Trinità dei Monti."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Nightlife: Bar at Terrazza Borromini",
+    "match": "osm:node/5063951021",
+    "reason": "Terrazza Borromini (rooftop)."
+  },
+  {
+    "city": "rome",
+    "llm_name": "Gelato at Gelateria del Teatro",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Sushi Dai (Vegetarian Sushi)",
+    "match": "osm:node/7108869687",
+    "reason": "Sushi Dai, at Toyosu Market since 2018."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Hamarikyu Gardens",
+    "match": "osm:way/7836744",
+    "reason": "Hama-rikyu Gardens."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Lunch at T's Restaurant (Vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real vegan restaurant in Jiyugaoka, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Dinner at T's Restaurant (Vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real vegan restaurant in Jiyugaoka, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Afternoon Tea at The Peninsula Tokyo",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Shibuya Crossing & Hachiko Statue",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real, no record. The Hachiko statue in our data is a different one, at the University of Tokyo."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Night View from Tokyo Tower",
+    "match": "osm:relation/4247312",
+    "reason": "Tokyo Tower."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Return to Hotel",
+    "match": "no match",
+    "exists": "not a place",
+    "reason": "Going back to the hotel is not a visit, so it is not scored."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Meiji Shrine",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Yoyogi Park",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Lunch at Ain Soph Journey (Vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real branch, but our data only has another one (Ain Soph Ginza)."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Ghibli Museum",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Afternoon Snack at Kawaii Monster Cafe (Vegetarian)",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real cafe, no record; news reports say it closed for good in January 2021."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Odaiba Seaside Park",
+    "match": "osm:way/149124465",
+    "reason": "Odaiba Beach, the beach inside this park."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Rainbow Bridge Night View",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Asakusa & Senso-ji Temple",
+    "match": "osm:way/173154847",
+    "reason": "Sensō-ji."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Nakamise Shopping Street",
+    "match": "no match",
+    "exists": "real",
+    "reason": "Real place; searched the saved city data by English and local name, no record."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Akihabara Electric Town",
+    "match": "osm:node/4881037222",
+    "reason": "Akihabara, the neighborhood."
+  },
+  {
+    "city": "tokyo",
+    "llm_name": "Night View from Roppongi Hills Mori Tower",
+    "match": "osm:node/919282252",
+    "reason": "Tokyo City View, the observation deck of Mori Tower."
+  }
+]

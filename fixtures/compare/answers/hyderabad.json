@@ -1,0 +1,36 @@
+{
+  "label": "plain LLM (gpt-oss-20b via Groq)",
+  "city": "hyderabad",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "reasoning_effort": "low",
+  "max_completion_tokens": 6000,
+  "fetched_at": "2026-12-19T14:21:06Z",
+  "prompt": [
+    {
+      "role": "system",
+      "content": "You are a travel planner."
+    },
+    {
+      "role": "user",
+      "content": "Plan a 3-day trip to Hyderabad, India for one traveler.\n\nDays: Tuesday 2027-04-06, Wednesday 2027-04-07, Thursday 2027-04-08\nEach day runs from 09:30 to 22:00.\nInterests (0 = none, 1 = strongest): food 0.9, history 0.8, art 0.5, architecture 0.7, nature 0.4, nightlife 0.2, shopping 0.1\nPace (0 = very relaxed, 1 = packed): 0.4\nLongest walk between two stops: 20 minutes\nBudget for the whole trip (entry tickets and meals): 120000 INR\nDietary needs: vegetarian\n\nUse real, specific places, including for meals. Only plan a stop when the place is open, and\nleave time to travel between stops.\n\nReply with JSON only, in this shape:\n{\"days\": [{\"date\": \"2027-04-06\", \"stops\": [{\"name\": \"name in English\",\n\"local_name\": \"name in the local language, as on a map\", \"start\": \"HH:MM\", \"end\": \"HH:MM\",\n\"travel_mode\": \"none, walk, transit or taxi\", \"price\": 0}]}]}\n\ntravel_mode is how the traveler gets there from the previous stop (\"none\" for the first stop\nof a day). price is the estimated cost for one person in INR."
+    }
+  ],
+  "used_attempt": 2,
+  "attempts": [
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": null,
+      "problems": [
+        "Groq returned HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}"
+      ],
+      "raw": "{\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}}\n"
+    },
+    {
+      "reasoning_effort": "low",
+      "added_to_prompt": null,
+      "problems": [],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Charminar\",\"local_name\":\"చార్మినార్\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":0},{\"name\":\"Laad Bazaar\",\"local_name\":\"లాడ్ బజార్\",\"start\":\"10:45\",\"end\":\"11:45\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Biryani House (Vegetarian)\",\"local_name\":\"బిర్యానీ హౌస్\",\"start\":\"12:00\",\"end\":\"13:00\",\"travel_mode\":\"walk\",\"price\":200},{\"name\":\"Golconda Fort\",\"local_name\":\"గోల్కొండా కోట\",\"start\":\"13:30\",\"end\":\"15:30\",\"travel_mode\":\"taxi\",\"price\":300},{\"name\":\"Shah Gunj Park\",\"local_name\":\"శాహ్ గుంజ్ పార్క్\",\"start\":\"16:00\",\"end\":\"17:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Jain Food Court (Vegetarian)\",\"local_name\":\"జైన ఫుడ్ కోర్ట్\",\"start\":\"18:00\",\"end\":\"19:00\",\"travel_mode\":\"taxi\",\"price\":250},{\"name\":\"Hussain Sagar Lake Evening Walk\",\"local_name\":\"హుస్సేన్ సాగర్ సరస్సు\",\"start\":\"19:30\",\"end\":\"20:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Hyderabad Night Market (Light Snacks)\",\"local_name\":\"హైదరాబాద్ నైట్ మార్కెట్\",\"start\":\"21:00\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":150}]} ,{\"date\":\"2027-04-07\",\"stops\":[{\"name\":\"Salar Jung Museum\",\"local_name\":\"సలార్ జంగ్ మ్యూజియం\",\"start\":\"09:30\",\"end\":\"11:30\",\"travel_mode\":\"none\",\"price\":200},{\"name\":\"Koti Residency (Breakfast)\",\"local_name\":\"కొటి రెసిడెన్సీ\",\"start\":\"11:45\",\"end\":\"12:45\",\"travel_mode\":\"walk\",\"price\":150},{\"name\":\"Qutb Shahi Tombs\",\"local_name\":\"క్వుత్బ్ షాహి సమాధులు\",\"start\":\"13:15\",\"end\":\"14:15\",\"travel_mode\":\"taxi\",\"price\":250},{\"name\":\"Chowmahalla Palace\",\"local_name\":\"చౌమహల్లా ప్యాలెస్\",\"start\":\"14:45\",\"end\":\"15:45\",\"travel_mode\":\"walk\",\"price\":200},{\"name\":\"Lumbini Park\",\"local_name\":\"లుంబిని పార్క్\",\"start\":\"16:15\",\"end\":\"17:15\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Biryani House (Vegetarian)\",\"local_name\":\"బిర్యానీ హౌస్\",\"start\":\"18:00\",\"end\":\"19:00\",\"travel_mode\":\"taxi\",\"price\":200},{\"name\":\"Nehru Park Night Stroll\",\"local_name\":\"నెహ్రూ పార్క్\",\"start\":\"19:30\",\"end\":\"20:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Shah Gunj Night Bazaar\",\"local_name\":\"శాహ్ గుంజ్ నైట్ బజార్\",\"start\":\"21:00\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":150}]} ,{\"date\":\"2027-04-08\",\"stops\":[{\"name\":\"Birla Planetarium\",\"local_name\":\"బిర్లా ప్లానెటారియం\",\"start\":\"09:30\",\"end\":\"11:00\",\"travel_mode\":\"none\",\"price\":200},{\"name\":\"KBR Park\",\"local_name\":\"కబ్రి పార్క్\",\"start\":\"11:30\",\"end\":\"12:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Sultan Bazaar (Lunch)\",\"local_name\":\"సుల్తాన్ బజార్\",\"start\":\"13:00\",\"end\":\"14:00\",\"travel_mode\":\"taxi\",\"price\":200},{\"name\":\"Chowmahalla Palace (Evening)\",\"local_name\":\"చౌమహల్లా ప్యాలెస్\",\"start\":\"14:30\",\"end\":\"15:30\",\"travel_mode\":\"walk\",\"price\":200},{\"name\":\"Hyderabad Zoo\",\"local_name\":\"హైదరాబాద్ జూ\",\"start\":\"16:00\",\"end\":\"17:30\",\"travel_mode\":\"taxi\",\"price\":300},{\"name\":\"Biryani House (Vegetarian)\",\"local_name\":\"బిర్యానీ హౌస్\",\"start\":\"18:30\",\"end\":\"19:30\",\"travel_mode\":\"taxi\",\"price\":200},{\"name\":\"Charminar Night View\",\"local_name\":\"చార్మినార్ నైట్ వ్యూ\",\"start\":\"20:00\",\"end\":\"21:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Hyderabad Night Market\",\"local_name\":\"హైదరాబాద్ నైట్ మార్కెట్\",\"start\":\"21:30\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":150}]}]}"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "label": "plain LLM (gpt-oss-20b via Groq)",
+  "city": "new-york",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "reasoning_effort": "low",
+  "max_completion_tokens": 6000,
+  "fetched_at": "2026-12-19T14:48:18Z",
+  "prompt": [
+    {
+      "role": "system",
+      "content": "You are a travel planner."
+    },
+    {
+      "role": "user",
+      "content": "Plan a 3-day trip to New York, United States for one traveler.\n\nDays: Tuesday 2027-04-06, Wednesday 2027-04-07, Thursday 2027-04-08\nEach day runs from 09:30 to 22:00.\nInterests (0 = none, 1 = strongest): food 0.9, history 0.8, art 0.5, architecture 0.7, nature 0.4, nightlife 0.2, shopping 0.1\nPace (0 = very relaxed, 1 = packed): 0.4\nLongest walk between two stops: 20 minutes\nBudget for the whole trip (entry tickets and meals): 1300 USD\nDietary needs: vegetarian\n\nUse real, specific places, including for meals. Only plan a stop when the place is open, and\nleave time to travel between stops.\n\nReply with JSON only, in this shape:\n{\"days\": [{\"date\": \"2027-04-06\", \"stops\": [{\"name\": \"name in English\",\n\"local_name\": \"name in the local language, as on a map\", \"start\": \"HH:MM\", \"end\": \"HH:MM\",\n\"travel_mode\": \"none, walk, transit or taxi\", \"price\": 0}]}]}\n\ntravel_mode is how the traveler gets there from the previous stop (\"none\" for the first stop\nof a day). price is the estimated cost for one person in USD."
+    }
+  ],
+  "used_attempt": 2,
+  "attempts": [
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": null,
+      "problems": [
+        "Groq returned HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}"
+      ],
+      "raw": "{\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}}\n"
+    },
+    {
+      "reasoning_effort": "low",
+      "added_to_prompt": null,
+      "problems": [],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Breakfast at Ess-a-Bagel\",\"local_name\":\"Ess-a-Bagel\",\"start\":\"09:30\",\"end\":\"10:15\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"Walk to the 9/11 Memorial\",\"local_name\":\"9/11 Memorial\",\"start\":\"10:30\",\"end\":\"11:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Lunch at The Halal Guys (vegetarian option)\",\"local_name\":\"The Halal Guys\",\"start\":\"12:00\",\"end\":\"12:45\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Visit the Metropolitan Museum of Art\",\"local_name\":\"Metropolitan Museum of Art\",\"start\":\"13:30\",\"end\":\"15:30\",\"travel_mode\":\"transit\",\"price\":25},{\"name\":\"Coffee break at Café Lalo\",\"local_name\":\"Café Lalo\",\"start\":\"16:00\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":10},{\"name\":\"Explore Central Park (nature walk)\",\"local_name\":\"Central Park\",\"start\":\"17:00\",\"end\":\"18:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Dinner at By Chloe (vegetarian)\",\"local_name\":\"By Chloe\",\"start\":\"19:00\",\"end\":\"20:00\",\"travel_mode\":\"transit\",\"price\":25},{\"name\":\"Nightlife: Jazz at the Village Vanguard\",\"local_name\":\"Village Vanguard\",\"start\":\"20:30\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":30}]} ,{\"date\":\"2027-04-07\",\"stops\":[{\"name\":\"Breakfast at Bouchon Bakery\",\"local_name\":\"Bouchon Bakery\",\"start\":\"09:30\",\"end\":\"10:15\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"Walk to the Statue of Liberty (Ferry)\",\"local_name\":\"Statue of Liberty\",\"start\":\"10:30\",\"end\":\"12:30\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Lunch at Sweetgreen (vegetarian)\",\"local_name\":\"Sweetgreen\",\"start\":\"13:00\",\"end\":\"13:45\",\"travel_mode\":\"transit\",\"price\":15},{\"name\":\"Visit the Museum of Modern Art (MoMA)\",\"local_name\":\"MoMA\",\"start\":\"14:30\",\"end\":\"16:30\",\"travel_mode\":\"transit\",\"price\":25},{\"name\":\"Coffee at Blue Bottle Coffee\",\"local_name\":\"Blue Bottle Coffee\",\"start\":\"17:00\",\"end\":\"17:30\",\"travel_mode\":\"walk\",\"price\":10},{\"name\":\"Walk through the High Line (architecture)\",\"local_name\":\"High Line\",\"start\":\"18:00\",\"end\":\"19:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Dinner at ABC Kitchen (vegetarian)\",\"local_name\":\"ABC Kitchen\",\"start\":\"19:30\",\"end\":\"20:30\",\"travel_mode\":\"transit\",\"price\":35},{\"name\":\"Nightlife: Rooftop bar at The Standard\",\"local_name\":\"The Standard\",\"start\":\"21:00\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":20}]} ,{\"date\":\"2027-04-08\",\"stops\":[{\"name\":\"Breakfast at Levain Bakery\",\"local_name\":\"Levain Bakery\",\"start\":\"09:30\",\"end\":\"10:15\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"Walk to the Brooklyn Bridge\",\"local_name\":\"Brooklyn Bridge\",\"start\":\"10:30\",\"end\":\"11:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Lunch at The Butcher's Daughter (vegetarian)\",\"local_name\":\"The Butcher's Daughter\",\"start\":\"12:00\",\"end\":\"12:45\",\"travel_mode\":\"transit\",\"price\":15},{\"name\":\"Visit the New York Historical Society\",\"local_name\":\"New York Historical Society\",\"start\":\"13:30\",\"end\":\"15:30\",\"travel_mode\":\"transit\",\"price\":20},{\"name\":\"Coffee at Stumptown Coffee Roasters\",\"local_name\":\"Stumptown Coffee Roasters\",\"start\":\"16:00\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":10},{\"name\":\"Explore the Brooklyn Botanic Garden (nature)\",\"local_name\":\"Brooklyn Botanic Garden\",\"start\":\"17:00\",\"end\":\"18:30\",\"travel_mode\":\"transit\",\"price\":15},{\"name\":\"Dinner at By Chloe (vegetarian)\",\"local_name\":\"By Chloe\",\"start\":\"19:00\",\"end\":\"20:00\",\"travel_mode\":\"transit\",\"price\":25},{\"name\":\"Nightlife: Comedy show at Comedy Cellar\",\"local_name\":\"Comedy Cellar\",\"start\":\"20:30\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":30}]}]}"
+    }
+  ]
+}

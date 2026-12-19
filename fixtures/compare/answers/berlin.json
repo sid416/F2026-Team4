@@ -1,0 +1,28 @@
+{
+  "label": "plain LLM (gpt-oss-20b via Groq)",
+  "city": "berlin",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "reasoning_effort": "medium",
+  "max_completion_tokens": 6000,
+  "fetched_at": "2026-12-19T14:18:39Z",
+  "prompt": [
+    {
+      "role": "system",
+      "content": "You are a travel planner."
+    },
+    {
+      "role": "user",
+      "content": "Plan a 3-day trip to Berlin, Germany for one traveler.\n\nDays: Tuesday 2027-04-06, Wednesday 2027-04-07, Thursday 2027-04-08\nEach day runs from 09:30 to 22:00.\nInterests (0 = none, 1 = strongest): food 0.9, history 0.8, art 0.5, architecture 0.7, nature 0.4, nightlife 0.2, shopping 0.1\nPace (0 = very relaxed, 1 = packed): 0.4\nLongest walk between two stops: 20 minutes\nBudget for the whole trip (entry tickets and meals): 1200 EUR\nDietary needs: vegetarian\n\nUse real, specific places, including for meals. Only plan a stop when the place is open, and\nleave time to travel between stops.\n\nReply with JSON only, in this shape:\n{\"days\": [{\"date\": \"2027-04-06\", \"stops\": [{\"name\": \"name in English\",\n\"local_name\": \"name in the local language, as on a map\", \"start\": \"HH:MM\", \"end\": \"HH:MM\",\n\"travel_mode\": \"none, walk, transit or taxi\", \"price\": 0}]}]}\n\ntravel_mode is how the traveler gets there from the previous stop (\"none\" for the first stop\nof a day). price is the estimated cost for one person in EUR."
+    }
+  ],
+  "used_attempt": 1,
+  "attempts": [
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": null,
+      "problems": [],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Brandenburg Gate\",\"local_name\":\"Brandenburger Tor\",\"start\":\"09:30\",\"end\":\"09:45\",\"travel_mode\":\"none\",\"price\":0},{\"name\":\"Reichstag Building\",\"local_name\":\"Reichstagsgebäude\",\"start\":\"10:00\",\"end\":\"11:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Pergamon Museum\",\"local_name\":\"Pergamonmuseum\",\"start\":\"11:45\",\"end\":\"13:15\",\"travel_mode\":\"walk\",\"price\":19},{\"name\":\"Café am Neuen See\",\"local_name\":\"Café am Neuen See\",\"start\":\"13:30\",\"end\":\"14:30\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Berlin Cathedral\",\"local_name\":\"Berliner Dom\",\"start\":\"15:00\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":8},{\"name\":\"Tiergarten\",\"local_name\":\"Tiergarten\",\"start\":\"17:00\",\"end\":\"18:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"East Side Gallery\",\"local_name\":\"East Side Gallery\",\"start\":\"18:30\",\"end\":\"19:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Kopps\",\"local_name\":\"Kopps\",\"start\":\"20:00\",\"end\":\"21:00\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Clärchens Ballhaus\",\"local_name\":\"Clärchens Ballhaus\",\"start\":\"21:30\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":5}]} ,{\"date\":\"2027-04-07\",\"stops\":[{\"name\":\"Checkpoint Charlie\",\"local_name\":\"Checkpoint Charlie\",\"start\":\"09:30\",\"end\":\"10:00\",\"travel_mode\":\"none\",\"price\":0},{\"name\":\"Berlin Wall Memorial\",\"local_name\":\"Gedenkstätte Berliner Mauer\",\"start\":\"10:15\",\"end\":\"11:15\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Jewish Museum Berlin\",\"local_name\":\"Jüdisches Museum Berlin\",\"start\":\"11:30\",\"end\":\"13:00\",\"travel_mode\":\"walk\",\"price\":12},{\"name\":\"Café V\",\"local_name\":\"Café V\",\"start\":\"13:15\",\"end\":\"14:15\",\"travel_mode\":\"walk\",\"price\":12},{\"name\":\"Mauerpark\",\"local_name\":\"Mauerpark\",\"start\":\"14:30\",\"end\":\"16:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Tempelhofer Feld\",\"local_name\":\"Tempelhofer Feld\",\"start\":\"16:30\",\"end\":\"18:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Berlin Philharmonic\",\"local_name\":\"Berliner Philharmonie\",\"start\":\"18:30\",\"end\":\"20:00\",\"travel_mode\":\"walk\",\"price\":30},{\"name\":\"Café V\",\"local_name\":\"Café V\",\"start\":\"20:30\",\"end\":\"21:30\",\"travel_mode\":\"walk\",\"price\":12}]} ,{\"date\":\"2027-04-08\",\"stops\":[{\"name\":\"Gendarmenmarkt\",\"local_name\":\"Gendarmenmarkt\",\"start\":\"09:30\",\"end\":\"10:00\",\"travel_mode\":\"none\",\"price\":0},{\"name\":\"Museum of Natural History\",\"local_name\":\"Museum für Naturkunde\",\"start\":\"10:15\",\"end\":\"11:45\",\"travel_mode\":\"walk\",\"price\":8},{\"name\":\"Café V\",\"local_name\":\"Café V\",\"start\":\"12:00\",\"end\":\"13:00\",\"travel_mode\":\"walk\",\"price\":12},{\"name\":\"Charlottenburg Palace\",\"local_name\":\"Schloss Charlottenburg\",\"start\":\"13:30\",\"end\":\"15:30\",\"travel_mode\":\"walk\",\"price\":12},{\"name\":\"Botanical Garden\",\"local_name\":\"Botanischer Garten\",\"start\":\"16:00\",\"end\":\"17:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Berlin TV Tower\",\"local_name\":\"Fernsehturm\",\"start\":\"17:30\",\"end\":\"18:30\",\"travel_mode\":\"walk\",\"price\":10},{\"name\":\"Kreuzberg Nightlife\",\"local_name\":\"Kreuzberg\",\"start\":\"19:00\",\"end\":\"21:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Kopps\",\"local_name\":\"Kopps\",\"start\":\"21:30\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":25}]}]}"
+    }
+  ]
+}

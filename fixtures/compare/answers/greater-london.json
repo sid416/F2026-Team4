@@ -1,0 +1,36 @@
+{
+  "label": "plain LLM (gpt-oss-20b via Groq)",
+  "city": "greater-london",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "reasoning_effort": "low",
+  "max_completion_tokens": 6000,
+  "fetched_at": "2026-12-19T14:19:52Z",
+  "prompt": [
+    {
+      "role": "system",
+      "content": "You are a travel planner."
+    },
+    {
+      "role": "user",
+      "content": "Plan a 3-day trip to London, United Kingdom for one traveler.\n\nDays: Tuesday 2027-04-06, Wednesday 2027-04-07, Thursday 2027-04-08\nEach day runs from 09:30 to 22:00.\nInterests (0 = none, 1 = strongest): food 0.9, history 0.8, art 0.5, architecture 0.7, nature 0.4, nightlife 0.2, shopping 0.1\nPace (0 = very relaxed, 1 = packed): 0.4\nLongest walk between two stops: 20 minutes\nBudget for the whole trip (entry tickets and meals): 1000 GBP\nDietary needs: vegetarian\n\nUse real, specific places, including for meals. Only plan a stop when the place is open, and\nleave time to travel between stops.\n\nReply with JSON only, in this shape:\n{\"days\": [{\"date\": \"2027-04-06\", \"stops\": [{\"name\": \"name in English\",\n\"local_name\": \"name in the local language, as on a map\", \"start\": \"HH:MM\", \"end\": \"HH:MM\",\n\"travel_mode\": \"none, walk, transit or taxi\", \"price\": 0}]}]}\n\ntravel_mode is how the traveler gets there from the previous stop (\"none\" for the first stop\nof a day). price is the estimated cost for one person in GBP."
+    }
+  ],
+  "used_attempt": 2,
+  "attempts": [
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": null,
+      "problems": [
+        "Groq returned HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}"
+      ],
+      "raw": "{\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_generation\":\"\"}}\n"
+    },
+    {
+      "reasoning_effort": "low",
+      "added_to_prompt": null,
+      "problems": [],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Breakfast at Dishoom Covent Garden\",\"local_name\":\"Dishoom Covent Garden\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"British Museum\",\"local_name\":\"British Museum\",\"start\":\"10:45\",\"end\":\"12:45\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Lunch at Mildreds Soho\",\"local_name\":\"Mildreds Soho\",\"start\":\"13:00\",\"end\":\"14:00\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Tate Modern\",\"local_name\":\"Tate Modern\",\"start\":\"14:15\",\"end\":\"16:15\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Afternoon tea at The Ritz\",\"local_name\":\"The Ritz\",\"start\":\"16:30\",\"end\":\"17:30\",\"travel_mode\":\"walk\",\"price\":30},{\"name\":\"Dinner at Farmacy Soho\",\"local_name\":\"Farmacy Soho\",\"start\":\"18:00\",\"end\":\"19:30\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Night walk along South Bank\",\"local_name\":\"South Bank\",\"start\":\"20:00\",\"end\":\"21:30\",\"travel_mode\":\"walk\",\"price\":0}]} ,{\"date\":\"2027-04-07\",\"stops\":[{\"name\":\"Breakfast at The Breakfast Club Soho\",\"local_name\":\"The Breakfast Club Soho\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":10},{\"name\":\"Tower of London\",\"local_name\":\"Tower of London\",\"start\":\"10:45\",\"end\":\"12:45\",\"travel_mode\":\"walk\",\"price\":35},{\"name\":\"Lunch at The Ivy Tower Bridge\",\"local_name\":\"The Ivy Tower Bridge\",\"start\":\"13:00\",\"end\":\"14:30\",\"travel_mode\":\"walk\",\"price\":35},{\"name\":\"St. Paul’s Cathedral\",\"local_name\":\"St. Paul’s Cathedral\",\"start\":\"15:00\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":20},{\"name\":\"Dinner at The Palomar\",\"local_name\":\"The Palomar\",\"start\":\"18:00\",\"end\":\"19:30\",\"travel_mode\":\"walk\",\"price\":30},{\"name\":\"Nightlife at Jazz Cafe Camden\",\"local_name\":\"Jazz Cafe Camden\",\"start\":\"20:00\",\"end\":\"22:00\",\"travel_mode\":\"walk\",\"price\":15}]} ,{\"date\":\"2027-04-08\",\"stops\":[{\"name\":\"Breakfast at The Wolseley\",\"local_name\":\"The Wolseley\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":15},{\"name\":\"Natural History Museum\",\"local_name\":\"Natural History Museum\",\"start\":\"10:45\",\"end\":\"12:45\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Lunch at The Gate, Bloomsbury\",\"local_name\":\"The Gate, Bloomsbury\",\"start\":\"13:00\",\"end\":\"14:00\",\"travel_mode\":\"walk\",\"price\":20},{\"name\":\"Victoria and Albert Museum\",\"local_name\":\"Victoria and Albert Museum\",\"start\":\"14:30\",\"end\":\"16:30\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Dinner at Dishoom Shoreditch\",\"local_name\":\"Dishoom Shoreditch\",\"start\":\"18:00\",\"end\":\"19:30\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Evening stroll in Regent’s Park\",\"local_name\":\"Regent’s Park\",\"start\":\"20:00\",\"end\":\"21:30\",\"travel_mode\":\"walk\",\"price\":0}]}]}"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "label": "plain LLM (gpt-oss-20b via Groq)",
+  "city": "barcelona",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "reasoning_effort": "medium",
+  "max_completion_tokens": 6000,
+  "fetched_at": "2026-12-19T14:17:30Z",
+  "prompt": [
+    {
+      "role": "system",
+      "content": "You are a travel planner."
+    },
+    {
+      "role": "user",
+      "content": "Plan a 3-day trip to Barcelona, Spain for one traveler.\n\nDays: Tuesday 2027-04-06, Wednesday 2027-04-07, Thursday 2027-04-08\nEach day runs from 09:30 to 22:00.\nInterests (0 = none, 1 = strongest): food 0.9, history 0.8, art 0.5, architecture 0.7, nature 0.4, nightlife 0.2, shopping 0.1\nPace (0 = very relaxed, 1 = packed): 0.4\nLongest walk between two stops: 20 minutes\nBudget for the whole trip (entry tickets and meals): 1200 EUR\nDietary needs: vegetarian\n\nUse real, specific places, including for meals. Only plan a stop when the place is open, and\nleave time to travel between stops.\n\nReply with JSON only, in this shape:\n{\"days\": [{\"date\": \"2027-04-06\", \"stops\": [{\"name\": \"name in English\",\n\"local_name\": \"name in the local language, as on a map\", \"start\": \"HH:MM\", \"end\": \"HH:MM\",\n\"travel_mode\": \"none, walk, transit or taxi\", \"price\": 0}]}]}\n\ntravel_mode is how the traveler gets there from the previous stop (\"none\" for the first stop\nof a day). price is the estimated cost for one person in EUR."
+    }
+  ],
+  "used_attempt": 3,
+  "attempts": [
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": null,
+      "problems": [
+        "expected one entry for each of ['2027-04-06', '2027-04-07', '2027-04-08']"
+      ],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Brunch & Cake\",\"local_name\":\"Brunch & Cake\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":15},{\"name\":\"Sagrada Família\",\"local_name\":\"Sagrada Família\",\"start\":\"11:00\",\"end\":\"12:30\",\"travel_mode\":\"taxi\",\"price\":26},{\"name\":\"Teresa Carles\",\"local_name\":\"Teresa Carles\",\"start\":\"12:45\",\"end\":\"14:15\",\"travel_mode\":\"taxi\",\"price\":20}]}]}"
+    },
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": "Your last reply could not be read: expected one entry for each of ['2027-04-06', '2027-04-07', '2027-04-08']. Send the whole plan again as JSON in the shape I described.",
+      "problems": [
+        "expected one entry for each of ['2027-04-06', '2027-04-07', '2027-04-08']"
+      ],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Brunch & Cake\",\"local_name\":\"Brunch & Cake\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":12}]}]}"
+    },
+    {
+      "reasoning_effort": "medium",
+      "added_to_prompt": "Your last reply could not be read: expected one entry for each of ['2027-04-06', '2027-04-07', '2027-04-08']. Send the whole plan again as JSON in the shape I described.",
+      "problems": [],
+      "raw": "{\"days\":[{\"date\":\"2027-04-06\",\"stops\":[{\"name\":\"Brunch & Cake\",\"local_name\":\"Brunch & Cake\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":12},{\"name\":\"Sagrada Família\",\"local_name\":\"Sagrada Família\",\"start\":\"10:45\",\"end\":\"12:45\",\"travel_mode\":\"transit\",\"price\":26},{\"name\":\"Teresa Carles\",\"local_name\":\"Teresa Carles\",\"start\":\"13:00\",\"end\":\"14:00\",\"travel_mode\":\"walk\",\"price\":18},{\"name\":\"Park Güell\",\"local_name\":\"Park Güell\",\"start\":\"14:15\",\"end\":\"15:45\",\"travel_mode\":\"transit\",\"price\":10},{\"name\":\"Café del Born\",\"local_name\":\"Café del Born\",\"start\":\"16:00\",\"end\":\"16:30\",\"travel_mode\":\"transit\",\"price\":5},{\"name\":\"Picasso Museum\",\"local_name\":\"Museu Picasso\",\"start\":\"16:45\",\"end\":\"18:15\",\"travel_mode\":\"transit\",\"price\":12},{\"name\":\"Rasoterra\",\"local_name\":\"Rasoterra\",\"start\":\"18:30\",\"end\":\"19:30\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Pacha Barcelona\",\"local_name\":\"Pacha Barcelona\",\"start\":\"19:45\",\"end\":\"21:45\",\"travel_mode\":\"taxi\",\"price\":20}]} ,{\"date\":\"2027-04-07\",\"stops\":[{\"name\":\"Granja Viader\",\"local_name\":\"Granja Viader\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":10},{\"name\":\"Casa Batlló\",\"local_name\":\"Casa Batlló\",\"start\":\"10:45\",\"end\":\"12:15\",\"travel_mode\":\"walk\",\"price\":35},{\"name\":\"L'Abelló\",\"local_name\":\"L'Abelló\",\"start\":\"12:30\",\"end\":\"13:30\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Montjuïc Castle\",\"local_name\":\"Castell de Montjuïc\",\"start\":\"13:45\",\"end\":\"15:15\",\"travel_mode\":\"transit\",\"price\":5},{\"name\":\"Café de l'Arc\",\"local_name\":\"Café de l'Arc\",\"start\":\"15:30\",\"end\":\"16:00\",\"travel_mode\":\"walk\",\"price\":5},{\"name\":\"MACBA\",\"local_name\":\"MACBA\",\"start\":\"16:15\",\"end\":\"17:45\",\"travel_mode\":\"walk\",\"price\":10},{\"name\":\"Terra\",\"local_name\":\"Terra\",\"start\":\"18:00\",\"end\":\"19:00\",\"travel_mode\":\"walk\",\"price\":25},{\"name\":\"Joan Miró Foundation\",\"local_name\":\"Fundació Joan Miró\",\"start\":\"19:15\",\"end\":\"20:45\",\"travel_mode\":\"transit\",\"price\":12},{\"name\":\"Opium Barcelona\",\"local_name\":\"Opium Barcelona\",\"start\":\"21:00\",\"end\":\"22:00\",\"travel_mode\":\"taxi\",\"price\":25}]} ,{\"date\":\"2027-04-08\",\"stops\":[{\"name\":\"Café de la Pedrera\",\"local_name\":\"Café de la Pedrera\",\"start\":\"09:30\",\"end\":\"10:30\",\"travel_mode\":\"none\",\"price\":10},{\"name\":\"Hospital de Sant Pau\",\"local_name\":\"Hospital de Sant Pau\",\"start\":\"10:50\",\"end\":\"12:20\",\"travel_mode\":\"walk\",\"price\":15},{\"name\":\"Bocata de la Boqueria\",\"local_name\":\"Bocata de la Boqueria\",\"start\":\"12:30\",\"end\":\"13:30\",\"travel_mode\":\"walk\",\"price\":12},{\"name\":\"Gothic Quarter\",\"local_name\":\"Barri Gòtic\",\"start\":\"13:40\",\"end\":\"15:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Café de la Música\",\"local_name\":\"Café de la Música\",\"start\":\"15:10\",\"end\":\"15:40\",\"travel_mode\":\"walk\",\"price\":5},{\"name\":\"Palau de la Música Catalana\",\"local_name\":\"Palau de la Música Catalana\",\"start\":\"15:55\",\"end\":\"17:25\",\"travel_mode\":\"walk\",\"price\":20},{\"name\":\"El Nacional\",\"local_name\":\"El Nacional\",\"start\":\"17:35\",\"end\":\"18:35\",\"travel_mode\":\"walk\",\"price\":30},{\"name\":\"El Raval\",\"local_name\":\"El Raval\",\"start\":\"18:45\",\"end\":\"20:00\",\"travel_mode\":\"walk\",\"price\":0},{\"name\":\"Sala Apolo\",\"local_name\":\"Sala Apolo\",\"start\":\"20:15\",\"end\":\"21:45\",\"travel_mode\":\"taxi\",\"price\":15}]}]}"
+    }
+  ]
+}
