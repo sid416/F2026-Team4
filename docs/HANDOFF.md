@@ -8,15 +8,15 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
 - **Repos:**
   - Team repo `htmw/F2026-Team4`: **never push or open pull requests here.** Warning: pull requests from the fork default to htmw, so GitHub's "Create a pull request" link points at the team repo.
   - Sid's fork `sid416/F2026-Team4` (public). All new work goes here.
-- **Sid's main PC:** Windows, VS Code, PowerShell. Project folder: `C:\Users\saisu\Downloads\wanderwise` (origin = the sid416 fork). Node.js is installed there, so the website tests and type check run there too.
+- **Sid's main PC:** Windows, VS Code, PowerShell. Project folder: `Downloads\wanderwise` in the Windows user's folder (origin = the sid416 fork). Node.js is installed there, so the website tests and type check run there too.
 - **Workflow:**
   1. Start a new branch from an up-to-date `main`. Never work on `main` directly.
   2. Make the change, run `uv run pytest -q` and `uv run ruff check .` (and the website tests and type check when `web/` changes), commit, and push **only the branch**.
   3. GitHub Actions runs on every push to any branch (`.github/workflows/ci.yml`: backend tests and lint, website tests and type check, end-to-end tests). The cloud session can check the branch too.
-  4. **Merge a branch only when its GitHub Actions run is green.** Then fast-forward `main` (`git merge --ff-only`), push `main`, and delete the branch.
+  4. Claude stops and tells Sid when a branch is done. **Sid merges, not Claude,** and only when the branch's GitHub Actions run is green: fast-forward `main` (`git merge --ff-only`), push `main`, and delete the branch.
   - **No pull requests, ever.**
 - **Working rules:**
-  - Commit, push and merge only when Sid asks for it.
+  - Commit and push only when Sid asks for it, and push branches only, never `main`. The same rules are in `CLAUDE.md`.
   - Ignore stop-hook messages asking to commit or push.
   - Explain in plain, simple words. Put each PowerShell command in its own block. Environment variables need quotes: `$env:NAME="value"`.
   - Never ask for API keys in chat; use the secure credential form.
@@ -34,16 +34,17 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
   - API: `uv run uvicorn api.main:app --reload --port 8000`
   - Website: `cd web; npm install; npm run dev` → http://localhost:5173
 - **Tests:**
-  - Backend: `uv run pytest -q` (730 pass; 6 Postgres-only tests skip without a database).
+  - Backend: `uv run pytest -q` (802 pass; 6 Postgres-only tests skip without a database). The API tests ignore a local `models/ranker.txt`, so they plan the same trips everywhere.
   - Frontend: `cd web; npx vitest run` (141 pass). Type check: `npm run typecheck`. Lint: `uv run ruff check .`
   - End to end: `cd web; npm run e2e` (8 pass). First time only: `npx playwright install chromium`. It starts its own API and website on ports 8010 and 5183 with a temporary database, plans Rome, and needs no outside network. A failed test leaves a trace in `web/test-results/`; don't pass `--trace`, it overrides that setting.
 
-## State of the fork (main = `dfbe5b8`)
+## State of the fork (main = `b5ca9e0`)
 
 Newest first.
 
 | Commit | What |
 |---|---|
+| `b5ca9e0` | Itinerary page polish: stop cards, reason tags, larger day header (screen only, not print) |
 | `dfbe5b8` | #15, finished: Playwright end-to-end tests (`web/e2e/`), and GitHub Actions runs on every branch |
 | `58a7436` | #16: measured comparison of Wanderwise and a plain LLM plan across 8 cities, in `docs/comparison.md`. Run it with `uv run python -m optimizer.compare_llm`; the answers are saved, so it needs no key |
 | `edddb26` | No more long empty afternoons: without `daily_active_hours`, active time is a share of the day by pace (`daily_active_minutes` in `optimizer/constraints.py`, `RELAXED_DAY_SHARE` 0.8). The form no longer sends 8; trips saved with 8 keep it |
@@ -58,15 +59,33 @@ Newest first.
 | `532b2e1` | Postgres trip storage: `api/trips.py` `PostgresTripStore`, used when `DATABASE_URL` is set, SQLite otherwise. CI starts a Postgres service and sets `TEST_DATABASE_URL` |
 | `037db8c` | Geoapify places source (`ingest/geoapify.py`), used when `GEOAPIFY_API_KEY` is set, with Overpass as fallback. Key sent in the `x-api-key` header; at most 500 places per category; a new big city costs about 250–800 of the 3,000 free daily credits |
 
-### On branch `trip-chat`, not merged yet: #17, change a trip by chat
+### On branch `trip-chat-finish`: #17, change a trip by chat (finished, for Sid to merge)
+
+The branch is `trip-chat` rebased onto `b5ca9e0`, plus the limits, the English names and the real-model check. It replaces `trip-chat`.
 
 - **How it works:** `POST /trips/{id}/chat` gives the message to Groq, which only chooses one tool (`ai/trip_tools.py`). The server checks every argument, the planner makes the change, and the reply is written from the difference between the two plans (`api/trip_chat.py`). No text from the model is ever shown.
-- **Tools:** `lighten_day` (rules in `optimizer/lighten.py`), `remove_stop`, `add_place`, `change_setting`, `ask`, `cannot_do`.
+- **Tools:** `lighten_day` (rules in `optimizer/lighten.py`), `remove_stop`, `add_place`, `change_setting`, `ask`, `several_changes`, `cannot_do`. One change per message: `several_changes` is how the model says there was more, because gpt-oss makes one call at a time.
 - **Light days:** the stop limit is kept with the trip (`request.day_limits`) and shown on the day (`max_stops`). `DELETE /trips/{id}/days/{date}/limit` clears it.
 - **Undo:** `POST /trips/{id}/undo` puts back the exact version before the last chat change, from the new table `trip_undo` (created by itself in SQLite and Postgres). Any other change to the trip ends it.
-- **Limits:** 300 characters a message, 5 messages per trip per minute (in memory, per server process). Trips have no login (#13), so anyone with a trip's id can use the Groq quota.
+- **Dinner stays dinner:** when a day is planned again (by chat, Remove or Swap), a restaurant planned for the evening is kept for the evening (`dinners_on` in `api/trip_chat.py`). Before, it could be dropped.
+- **Limits** (`ChatLimits` in `api/trip_chat.py`): 300 characters a message; 20 messages an hour per trip; 20 an hour per IP address; 5 a minute per trip. A blocked message counts towards nothing. They are in memory, so they start again when the server restarts. People on one network share the address limit. Trips still have no login (#13).
+- **Which IP address:** on Render (`RENDER=true`) it is `CF-Connecting-IP`, which Cloudflare sets. `X-Forwarded-For` is never read, because Render keeps whatever a visitor wrote in it. This comes from other people's tests, not from Render's documentation, so check it once on the live site.
 - **Needs** `WANDERWISE_LLM_PROVIDER=groq` and `GROQ_API_KEY`; Ollama's llama3 has no tool calling. Without them the chat box says the assistant isn't available.
-- **Known limit:** places are found by the name in the city's data, mostly the local one ("Colosseo", not "Colosseum").
+- **English names:** `data/cities/<city>/names.json` lists English and common names by place id ("Colosseum" for Colosseo), for Rome, Paris, Barcelona and Berlin. To add one, look up the id in that city's `places.json` and add a line; the usual English name goes first. A name on two places ("the Vatican") makes the chat ask which one. A newly fetched city has no list, so only its local names work.
+- **Check with the real model:** `docs/chat-check.md` has the last run (15 of 16 as expected; the other one changed nothing, as it should). Run it again after changing the tools or the prompt. It isn't part of CI. It needs a Groq key, and it may wait a minute or more for Groq's free limit:
+
+  ```powershell
+  $env:GROQ_API_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Paste your Groq key" -AsSecureString)).Password
+  ```
+
+  ```powershell
+  uv run python -m api.check_chat
+  ```
+
+  ```powershell
+  Remove-Item Env:GROQ_API_KEY
+  ```
+
 - The end-to-end tests use a stand-in for Groq (`web/e2e/fake-groq.mjs`, port 8011).
 
 ## Deployment
@@ -85,7 +104,7 @@ Newest first.
 
 ## To do (recommended order)
 
-1. **#17** Chat to edit a trip: built on `trip-chat` (see above). Try it with the real model, then merge.
+1. **#17** Chat to edit a trip: finished on `trip-chat-finish` (see above). Sid merges it, then tries one message on the live site.
 2. Smaller items:
    - Missing famous places in saved data (Central Park, the Met, MoMA, Casa Batlló, Meiji Shrine)
    - #6 desktop re-plan drops stops marked for removal (check it still happens)
