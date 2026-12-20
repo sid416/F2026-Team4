@@ -69,7 +69,7 @@ def llm_unavailable(_request: Request, exc: LLMUnavailable) -> JSONResponse:
 _DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "wanderwise.db"
 # Postgres when DATABASE_URL is set (trips survive redeploys), else SQLite on disk.
 store = open_store(_DEFAULT_DB)
-chat_limit = trip_chat.RateLimit()
+chat_limit = trip_chat.ChatLimits()
 log = logging.getLogger(__name__)
 
 
@@ -359,7 +359,7 @@ def clear_day_limit(trip_id: str, day: str) -> dict[str, Any]:
 
 @app.post("/trips/{trip_id}/chat")
 def chat(
-    trip_id: str, body: ChatMessage, llm: Annotated[LLM, Depends(get_llm)]
+    trip_id: str, body: ChatMessage, llm: Annotated[LLM, Depends(get_llm)], http: Request
 ) -> dict[str, Any]:
     """Change the trip from a message such as "day 2 is too tiring".
 
@@ -376,11 +376,9 @@ def chat(
             status_code=422, detail=f"Please keep it under {trip_chat.MAX_MESSAGE} characters."
         )
     trip = _load_trip(trip_id)
-    if not chat_limit.allow(trip_id):
-        raise HTTPException(
-            status_code=429,
-            detail="That's a lot of messages at once. Please wait a minute and try again.",
-        )
+    too_many = chat_limit.check(trip_id, trip_chat.client_ip(http))
+    if too_many:
+        raise HTTPException(status_code=429, detail=too_many)
     categories = list(load_categories()["categories"])
     try:
         calls = choose_tool(text, earlier, trip, categories, llm)

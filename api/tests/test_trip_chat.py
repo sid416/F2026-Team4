@@ -543,7 +543,7 @@ def test_undo_is_refused_after_a_newer_change(say):
 
 def test_five_messages_a_minute_per_trip(say, monkeypatch):
     now = [0.0]
-    monkeypatch.setattr(main, "chat_limit", trip_chat.RateLimit(clock=lambda: now[0]))
+    monkeypatch.setattr(main, "chat_limit", trip_chat.ChatLimits(clock=lambda: now[0]))
     trip, other = plan(), plan()
     assert [say(trip, []).status_code for _ in range(5)] == [200] * 5
 
@@ -559,11 +559,11 @@ def test_five_messages_a_minute_per_trip(say, monkeypatch):
 
 def test_the_rate_limit_forgets_quiet_trips():
     now = [0.0]
-    limit = trip_chat.RateLimit(clock=lambda: now[0])
+    limit = trip_chat.RateLimit(5, 60, clock=lambda: now[0])
     for n in range(100):
-        limit.allow(str(n))
+        limit.record(str(n))
     now[0] = 61
-    limit.allow("new")
+    limit.record("new")
     assert list(limit._sent) == ["new"]
 
 

@@ -5,7 +5,7 @@ import os
 import pytest
 
 from api import main
-from api.trip_chat import RateLimit
+from api.trip_chat import ChatLimits
 from api.trips import PostgresTripStore, TripStore
 from ranker import model as ranker_model
 
@@ -27,7 +27,7 @@ def temp_trip_store(tmp_path, monkeypatch):
     """Give every test its own empty trip store instead of data/wanderwise.db."""
     store = empty_postgres_store() if TEST_DATABASE_URL else TripStore(tmp_path / "trips.db")
     monkeypatch.setattr(main, "store", store)
-    monkeypatch.setattr(main, "chat_limit", RateLimit())
+    monkeypatch.setattr(main, "chat_limit", ChatLimits())
 
 
 @pytest.fixture(autouse=True)

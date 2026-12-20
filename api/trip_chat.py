@@ -7,7 +7,9 @@ plan before and after. Nothing the model wrote reaches the traveler.
 
 from __future__ import annotations
 
+import ipaddress
 import math
+import os
 import re
 import threading
 import time
@@ -16,6 +18,8 @@ from collections import deque
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
+
+from starlette.requests import Request
 
 from ai.trip_tools import MEALS, PACES
 from api.contracts import load_categories, load_schema, validate
@@ -32,6 +36,8 @@ from optimizer.scheduler import (
 from optimizer.suggest import suggest_for_trip
 
 MAX_MESSAGE = 300  # characters
+MESSAGES_A_MINUTE = 5  # per trip
+MESSAGES_AN_HOUR = 20  # per trip, and per address
 NAMES_SHOWN = 4  # a longer list of stops becomes a count
 
 NOT_UNDERSTOOD = (
@@ -59,27 +65,80 @@ class Question(Refused):
 
 
 class RateLimit:
-    """At most `limit` messages per trip in `seconds`. In memory, so it is per server process
-    and starts again after a restart: a brake on one trip using up the model's free quota."""
+    """At most `limit` messages per key in `seconds`. In memory, so it is per server process
+    and starts again after a restart: a brake on using up the model's free quota."""
 
-    def __init__(self, limit: int = 5, seconds: float = 60, clock=time.monotonic):
+    def __init__(self, limit: int, seconds: float, clock=time.monotonic):
         self.limit, self.seconds, self.clock = limit, seconds, clock
         self._sent: dict[str, deque[float]] = {}
+
+    def wait(self, key: str) -> float:
+        """Seconds until `key` may send again; 0 when it may now."""
+        now = self.clock()
+        recent = [sent for sent in self._sent.get(key, ()) if now - sent < self.seconds]
+        return recent[-self.limit] + self.seconds - now if len(recent) >= self.limit else 0
+
+    def record(self, key: str) -> None:
+        now = self.clock()
+        # Forget keys that have been quiet, so the list never grows without end.
+        for old in [k for k, sent in self._sent.items() if now - sent[-1] >= self.seconds]:
+            del self._sent[old]
+        self._sent.setdefault(key, deque(maxlen=self.limit)).append(now)
+
+
+class ChatLimits:
+    """The limits on chat messages: a few a minute per trip, and 20 an hour per trip and per
+    address. A message counts only when every limit allows it."""
+
+    def __init__(self, clock=time.monotonic):
+        self._minute = RateLimit(MESSAGES_A_MINUTE, 60, clock)
+        self._trip = RateLimit(MESSAGES_AN_HOUR, 3600, clock)
+        self._address = RateLimit(MESSAGES_AN_HOUR, 3600, clock)
         self._lock = threading.Lock()
 
-    def allow(self, key: str) -> bool:
-        now = self.clock()
+    def check(self, trip_id: str, ip: str) -> str | None:
+        """Count the message and return None, or say how long to wait."""
         with self._lock:
-            # Forget trips that have been quiet, so the list never grows without end.
-            for old in [k for k, sent in self._sent.items() if now - sent[-1] >= self.seconds]:
-                del self._sent[old]
-            sent = self._sent.setdefault(key, deque())
-            while sent and now - sent[0] >= self.seconds:
-                sent.popleft()
-            if len(sent) >= self.limit:
-                return False
-            sent.append(now)
-            return True
+            waits = [
+                (self._trip.wait(trip_id), "for this trip"),
+                (self._address.wait(ip), "from your connection"),
+                (self._minute.wait(trip_id), None),
+            ]
+            seconds, whose = max(waits, key=lambda wait: wait[0])
+            if not seconds:
+                self._trip.record(trip_id)
+                self._address.record(ip)
+                self._minute.record(trip_id)
+                return None
+        if whose is None:
+            return "That's a lot of messages at once. Please wait a minute and try again."
+        minutes = math.ceil(seconds / 60)
+        return (
+            f"You've reached the limit of {MESSAGES_AN_HOUR} chat messages an hour {whose}. "
+            f"You can write again in about {minutes} minute{'' if minutes == 1 else 's'}. "
+            "Nothing changed, and the buttons on each stop still work."
+        )
+
+
+def client_ip(request: Request) -> str:
+    """The address a message is counted under.
+
+    Render puts Cloudflare in front of the app, and Cloudflare sets CF-Connecting-IP itself.
+    X-Forwarded-For is never read: Render keeps whatever a visitor wrote in it. Anywhere else
+    a visitor could write CF-Connecting-IP too, so it counts only on Render, which sets RENDER.
+    """
+    host = request.client.host if request.client else "unknown"
+    sent = request.headers.get("CF-Connecting-IP") if os.environ.get("RENDER") == "true" else None
+    for text in (sent, host):
+        try:
+            address = ipaddress.ip_address((text or "").strip())
+        except ValueError:
+            continue
+        address = getattr(address, "ipv4_mapped", None) or address  # ::ffff:203.0.113.7
+        if address.version == 6:  # one home gets a whole /64 and changes address inside it
+            return str(ipaddress.ip_network((address, 64), strict=False))
+        return str(address)
+    return host
 
 
 def question(topic: str, itinerary: dict[str, Any]) -> str:
