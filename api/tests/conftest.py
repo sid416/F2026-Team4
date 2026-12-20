@@ -7,6 +7,7 @@ import pytest
 from api import main
 from api.trip_chat import RateLimit
 from api.trips import PostgresTripStore, TripStore
+from ranker import model as ranker_model
 
 # Set TEST_DATABASE_URL (CI does) to run every API test against a real Postgres instead of
 # a throwaway SQLite file. The trips table is emptied before each test.
@@ -27,3 +28,10 @@ def temp_trip_store(tmp_path, monkeypatch):
     store = empty_postgres_store() if TEST_DATABASE_URL else TripStore(tmp_path / "trips.db")
     monkeypatch.setattr(main, "store", store)
     monkeypatch.setattr(main, "chat_limit", RateLimit())
+
+
+@pytest.fixture(autouse=True)
+def no_local_ranker(tmp_path, monkeypatch):
+    """Plan without a trained ranker, as on GitHub. models/ranker.txt is not in git, so a
+    computer that has one would plan other stops. The file itself is never touched."""
+    monkeypatch.setattr(ranker_model, "MODEL_PATH", tmp_path / "no-ranker.txt")
