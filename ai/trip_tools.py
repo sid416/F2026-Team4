@@ -20,10 +20,12 @@ anything yourself: you choose the one tool that does what the traveler asked, an
 does the rest.
 
 You get JSON with the trip ("days", "settings") and the traveler's words ("message"). Rules:
-- Call the tool that clearly does what the traveler asked. If they ask for several changes, \
-call one tool for each.
+- Call the tool that clearly does what the traveler asked. If they ask for two or more \
+different changes in one message ("make day 1 lighter and add a museum"), call several_changes.
 - Never guess. If the day, the stop, the kind of place or the value is missing, call ask. If \
 no tool does what they want, or it isn't about this trip, call cannot_do.
+- A change that a tool can do, with something missing, is never cannot_do. "Add the museum" \
+or "add" and a place's name, without a day: call ask with topic "day".
 - Take dates and place ids from the trip. Never invent one.
 - "earlier", when present, is what they wrote before we asked them a question, and "message" is \
 their answer. If "message" is clearly a new request, ignore "earlier".
@@ -54,7 +56,8 @@ def trip_tools(itinerary: dict[str, Any], categories: list[str]) -> list[dict[st
         ),
         _tool(
             "add_place",
-            "Add one place to a day. Give `kind` for a kind of place (a museum, dinner), or "
+            "Add one place to a day the traveler said. If they said no day, call ask with topic "
+            "day instead. Give `kind` for a kind of place (a museum, dinner), or "
             "`name` only when the traveler wrote the place's name, copied as they wrote it. "
             "Never suggest a name yourself.",
             {
@@ -80,6 +83,7 @@ def trip_tools(itinerary: dict[str, Any], categories: list[str]) -> list[dict[st
             "kind of place, the new value of a setting, or what to change at all.",
             {"topic": {"type": "string", "enum": list(TOPICS)}},
         ),
+        _tool("several_changes", "The message asks for two or more different changes.", {}),
         _tool("cannot_do", "No other tool does what the traveler asked.", {}),
     ]
     if stops:

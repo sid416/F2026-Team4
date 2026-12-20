@@ -97,6 +97,31 @@ def test_a_lighter_day_only_loses_stops(say, city, day):
     assert all(name in body["message"] for name in gone)
 
 
+def dinner_of(itinerary, day):
+    """The restaurant planned for the evening of that day."""
+    return next(
+        item["place_id"] for item in itinerary["days"][day - 1]["items"]
+        if "Dinner time" in item["reasons"]
+    )
+
+
+def test_a_lighter_day_keeps_its_dinner(say):
+    """Without lunch, the kept dinner fitted only at lunch time, and was lost."""
+    trip = plan(daily_active_hours=8)
+    body = say(trip, call("lighten_day", date=DAY_1), message="too much walking on day 1").json()
+    after = body["itinerary"]
+    assert len(ids(trip, 1)) == 5 and len(ids(after, 1)) == 3
+    assert dinner_of(after, 1) == dinner_of(trip, 1)
+
+
+def test_removing_a_stop_keeps_lunch_and_dinner_as_they_were(say):
+    trip = plan(daily_active_hours=8)
+    body = say(trip, call("remove_stop", place_id=ids(trip, 1)[0])).json()
+    after = body["itinerary"]
+    assert set(ids(trip, 1)[1:]) <= set(ids(after, 1))
+    assert dinner_of(after, 1) == dinner_of(trip, 1)
+
+
 def test_the_must_sees_are_the_ones_the_planner_marks():
     trip = plan("Paris")
     marked = {
@@ -242,6 +267,14 @@ def test_two_changes_at_once_are_not_guessed(say):
     both = call("lighten_day", date=DAY_1) + call("lighten_day", date=DAY_2)
 
     assert say(trip, both).json()["message"] == trip_chat.ONE_AT_A_TIME
+    assert saved(trip) == trip
+
+
+def test_the_model_can_say_there_are_several_changes(say):
+    """gpt-oss makes one call at a time, so it needs a way to say there was more."""
+    trip = plan()
+    body = say(trip, call("several_changes"), message="make day 1 lighter and add a museum").json()
+    assert body == {"status": "unchanged", "message": trip_chat.ONE_AT_A_TIME}
     assert saved(trip) == trip
 
 
@@ -460,6 +493,34 @@ def test_a_value_the_traveler_did_not_give_is_asked_for(say):
     assert body["status"] == "changed"
     sent = json.loads(llm.calls[0]["messages"][1]["content"])
     assert (sent["earlier"], sent["message"]) == ("less walking please", "10 minutes")
+
+
+@pytest.mark.parametrize(
+    ("message", "name", "value", "shown"),
+    [
+        ("walk at most ten minutes between stops", "max_walk_minutes", 10, "10 min"),
+        ("no more than twenty-five minutes of walking", "max_walk_minutes", 25, "25 min"),
+        ("a budget of two thousand five hundred", "budget", 2500, "2,500 EUR"),
+        ("start at ten", "day_start", "10:00", "10:00"),
+        ("finish by nine", "day_end", "21:00", "21:00"),
+    ],
+)
+def test_a_value_written_in_words_counts(say, message, name, value, shown):
+    body = say(plan(), call("change_setting", name=name, value=value), message=message).json()
+    assert body["status"] == "changed"
+    assert f"→ {shown}." in body["message"]
+
+
+@pytest.mark.parametrize(
+    ("message", "value"),
+    [
+        ("make one thing cheaper", 1000),  # a number word, but not this number
+        ("make day 2 cheaper", 1000),  # the number is the day's
+    ],
+)
+def test_a_number_that_is_not_the_value_is_still_asked_for(say, message, value):
+    body = say(plan(), call("change_setting", name="budget", value=value), message=message).json()
+    assert body["status"] == "question"
 
 
 def test_a_window_nothing_fits_in_is_refused(say):

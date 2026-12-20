@@ -178,8 +178,12 @@ class GroqLLM:
         except LLMBadToolCall:
             return []  # the same as choosing nothing
         try:
-            return [ToolCall(c["function"]["name"], c["function"]["arguments"]) for c in calls]
-        except (KeyError, TypeError) as exc:
+            functions = [c["function"] for c in calls]
+            # gpt-oss sometimes writes "functions.lighten_day" for "lighten_day".
+            return [
+                ToolCall(f["name"].removeprefix("functions."), f["arguments"]) for f in functions
+            ]
+        except (KeyError, TypeError, AttributeError) as exc:
             raise LLMError(f"Unexpected tool call from Groq: {str(calls)[:200]}") from exc
 
     def _complete(self, body: dict[str, Any]) -> dict[str, Any]:

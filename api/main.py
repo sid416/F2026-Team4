@@ -142,7 +142,10 @@ def _build_itinerary(
     trip_id: str | None = None,
     must_visit_on: dict[str, str] | None = None,
     keep_days: dict[str, list[dict[str, Any]]] | None = None,
+    dinners: list[str] | None = None,
 ) -> dict[str, Any]:
+    """`dinners`: restaurants that stay in the evening this time (see trip_chat.dinners_on);
+    the ones the traveler asked for as dinner are in the request and always do."""
     try:
         itinerary = plan_itinerary(
             request["profile"],
@@ -153,7 +156,7 @@ def _build_itinerary(
             must_visit_on=must_visit_on,
             keep_days=keep_days,
             day_limits=request.get("day_limits"),
-            evening=request.get("dinners"),
+            evening=[*request.get("dinners", []), *(dinners or [])],
         )
     except CityNotAvailable as exc:  # CityFetchFailed is a CityNotAvailable too
         raise _city_errors(exc) from exc
@@ -302,7 +305,11 @@ def _replan(trip: dict[str, Any], feedback: Feedback) -> tuple[dict[str, Any], d
                 if item["place_id"] not in feedback.rejected:
                     must_visit_on.setdefault(item["place_id"], day["date"])
     itinerary = _build_itinerary(
-        request, trip_id=previous["trip_id"], must_visit_on=must_visit_on, keep_days=keep_days
+        request,
+        trip_id=previous["trip_id"],
+        must_visit_on=must_visit_on,
+        keep_days=keep_days,
+        dinners=trip_chat.dinners_on(previous, replan or set()),
     )
     return request, itinerary
 
@@ -339,6 +346,7 @@ def _replan_day(
         trip_id=previous["trip_id"],
         must_visit_on={pid: day for pid in stops},
         keep_days={d["date"]: d["items"] for d in previous["days"] if d["date"] != day},
+        dinners=trip_chat.dinners_on(previous, {day}),
     )
     return request, itinerary
 
@@ -408,6 +416,8 @@ def chat(
     try:
         if name == "cannot_do":
             raise trip_chat.Refused(trip_chat.CANNOT_DO)
+        if name == "several_changes":
+            raise trip_chat.Refused(trip_chat.ONE_AT_A_TIME)
         if name == "ask":
             raise trip_chat.Question(trip_chat.question(arguments["topic"], trip["itinerary"]))
         if name == "lighten_day":

@@ -181,6 +181,14 @@ def test_groq_returns_the_tool_calls():
     assert "response_format" not in sent  # JSON mode and tools don't go together
 
 
+def test_a_functions_prefix_on_the_tools_name_is_dropped():
+    """gpt-oss sometimes writes "functions.cannot_do" for "cannot_do"."""
+    tool_call = {"function": {"name": "functions.cannot_do", "arguments": "{}"}}
+    body = {"choices": [{"message": {"tool_calls": [tool_call]}}]}
+    llm = GroqLLM(api_key="sk-x", post=lambda *a, **k: FakeResponse(200, body))
+    assert [c.name for c in llm.choose_tools([], [])] == ["cannot_do"]
+
+
 def test_groq_may_choose_no_tool():
     assert GroqLLM(api_key="sk-x", post=lambda *a, **k: _groq_ok("hi")).choose_tools([], []) == []
 

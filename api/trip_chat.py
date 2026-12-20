@@ -38,6 +38,7 @@ from optimizer.suggest import suggest_for_trip
 MAX_MESSAGE = 300  # characters
 MESSAGES_A_MINUTE = 5  # per trip
 MESSAGES_AN_HOUR = 20  # per trip, and per address
+DINNER_REASON = "Dinner time"  # on a stop the planner put in the evening as a meal
 NAMES_SHOWN = 4  # a longer list of stops becomes a count
 
 NOT_UNDERSTOOD = (
@@ -157,6 +158,18 @@ def _protected(city, request: dict[str, Any], days: int) -> set[str]:
     profile = request["profile"]
     famous = must_see_ids(city.places, profile, load_categories()["categories"], days)
     return set(famous) | set(profile.get("feedback", {}).get("accepted", []))
+
+
+def dinners_on(itinerary: dict[str, Any], dates: set[str]) -> list[str]:
+    """The restaurants planned as dinner on those days. When such a day is planned again they
+    stay dinner: the planner would try them at the first free meal time, and drop one that
+    only just misses lunch."""
+    return [
+        item["place_id"]
+        for day in itinerary["days"]
+        for item in day["items"]
+        if day["date"] in dates and DINNER_REASON in item.get("reasons", [])
+    ]
 
 
 def _city(request: dict[str, Any]):
@@ -366,6 +379,55 @@ def _allowed(name: str) -> str:
     return "The time must be between 00:00 and 23:59, like 09:30."
 
 
+SMALL_NUMBERS = {
+    word: number
+    for number, word in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen".split()
+    )
+} | {
+    word: 10 * number
+    for number, word in enumerate(
+        "twenty thirty forty fifty sixty seventy eighty ninety".split(), 2
+    )
+}
+A_DAY = re.compile(rf"\bday\s+(?:\d+|{'|'.join(SMALL_NUMBERS)})\b")
+
+
+def _numbers_in_words(text: str) -> set[int]:
+    """"two thousand five hundred" -> {2500}."""
+    found: set[int] = set()
+    total, current = 0, None  # current: the number being read, None between numbers
+    for word in [*re.findall(r"[a-z]+", text), ""]:
+        if word in SMALL_NUMBERS:
+            current = (current or 0) + SMALL_NUMBERS[word]
+        elif word == "hundred":
+            current = (current or 1) * 100
+        elif word == "thousand":
+            total, current = total + (current or 1) * 1000, 0
+        elif not (word == "and" and current is not None):
+            if current is not None:
+                found.add(total + current)
+            total, current = 0, None
+    return found
+
+
+def _gave_a_value(value: Any, said: str) -> bool:
+    """True when the traveler wrote a value themselves, so it is not the model's guess."""
+    text = A_DAY.sub(" ", said.casefold())  # the 2 of "day 2" is not a value
+    if re.search(r"\d|noon|midday|midnight|hour", text):
+        return True
+    # In words it must be this very number: "make one thing cheaper" has no budget in it.
+    numbers = _numbers_in_words(text)
+    hour, colon, _ = str(value).partition(":")
+    if colon:  # "ten" is 10:00 or 22:00
+        return hour.isdigit() and int(hour) % 12 in {number % 12 for number in numbers}
+    try:
+        return float(str(value).replace(",", "")) in numbers
+    except ValueError:
+        return False
+
+
 def change_setting(
     trip: dict[str, Any],
     name: str,
@@ -377,7 +439,7 @@ def change_setting(
     request = deepcopy(trip["request"])
     profile = request["profile"]
     # "Walk less" has no value in it, so one from the model would be its own guess.
-    if name != "pace" and not re.search(r"\d|noon|midday|midnight|hour", said.casefold()):
+    if name != "pace" and not _gave_a_value(value, said):
         raise Question(question("value", trip["itinerary"]))
     old = _shown(name, profile)
     try:

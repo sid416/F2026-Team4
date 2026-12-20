@@ -44,6 +44,12 @@ def test_two_calls_are_right_only_where_two_were_asked():
     assert one["as_expected"] is False
 
 
+def test_saying_there_are_several_changes_is_right_too():
+    case = next(c for c in check_chat.MESSAGES if " and add " in c.message)
+    (result,) = run(FakeToolLLM(call("several_changes")), [case])
+    assert result["as_expected"] is True
+
+
 def test_arguments_that_are_not_json_are_kept_as_text():
     (result,) = run(FakeToolLLM([ToolCall("lighten_day", "{oops")]), [LIGHTER])
     assert result["calls"] == [{"tool": "lighten_day", "arguments": "{oops"}]
