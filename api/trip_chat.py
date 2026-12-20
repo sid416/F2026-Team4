@@ -172,7 +172,7 @@ def dinners_on(itinerary: dict[str, Any], dates: set[str]) -> list[str]:
     ]
 
 
-def _city(request: dict[str, Any]):
+def city_of(request: dict[str, Any]):
     destination = request["destination"]
     return load_city(destination.get("name") or destination.get("city"))
 
@@ -186,7 +186,7 @@ def lighten(trip: dict[str, Any], date: str, replan_day: Callable[..., Version])
     if len(items) <= MIN_STOPS:
         raise Refused(f"{label} only has {_stops(len(items))}, so I left it as it is.")
 
-    city = _city(request)
+    city = city_of(request)
     places = {place["id"]: place for place in city.places}
     protected = _protected(city, request, len(dates))
 
@@ -221,6 +221,32 @@ def _plain(text: str) -> str:
     return f" {words} "
 
 
+def _which(found: list[dict[str, Any]], names_of: dict[str, list[str]], written: str):
+    """Of the places that share a name, the ones the traveler can mean.
+
+    A word that only one of them has settles it: "the Vatican ... the museums". Otherwise a
+    far less known place drops out: "Trevi" is the fountain, not the neighborhood.
+    """
+    said = set(written.split())
+    words = {
+        place["id"]: {word for known in names_of[place["id"]] for word in known.split()}
+        for place in found
+    }
+    told = [
+        place
+        for place in found
+        if any(
+            len(word) > 3  # not "di" or "the"
+            and not any(word in words[other] for other in words if other != place["id"])
+            for word in said & words[place["id"]]
+        )
+    ]
+    if len(told) == 1:
+        return told
+    fame = {place["id"]: float(place.get("popularity", 0.0)) for place in found}
+    return [place for place in found if fame[place["id"]] >= max(fame.values()) / 2]
+
+
 def _find(name: str, said: str, city, itinerary: dict[str, Any]) -> list[str]:
     """Ids of the places the traveler means: the local name on the map, or an English or
     common one (names.json). The whole name counts before a part of one."""
@@ -239,6 +265,11 @@ def _find(name: str, said: str, city, itinerary: dict[str, Any]) -> list[str]:
         found = [p for p in found if any(known in written for known in names_of[p["id"]])]
         if not found:
             raise Refused(NOT_UNDERSTOOD)
+        # What they wrote may name other places too ("the Vatican"): the model doesn't choose.
+        shared = {known for p in found for known in names_of[p["id"]] if known in written}
+        found = [p for p in sights if shared.intersection(names_of[p["id"]])]
+    if found:
+        found = _which(found, names_of, written)
     found = found or [p for p in sights if any(wanted in known for known in names_of[p["id"]])]
     if not found:
         raise Refused(
@@ -276,7 +307,7 @@ def add_place(
     dates = [day["date"] for day in before["days"]]
     index = dates.index(date)
     label = f"Day {index + 1}"
-    city = _city(request)
+    city = city_of(request)
     places = {place["id"]: place for place in city.places}
     items = before["days"][index]["items"]
 

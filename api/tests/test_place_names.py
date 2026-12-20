@@ -10,6 +10,7 @@ from ai.tests.fakes import call
 from ai.trip_tools import trip_messages
 from api.tests.test_trip_chat import DAY_2, ROOT, ids, plan, saved, say  # noqa: F401
 from api.trip_chat import Question, Refused, _find
+from ingest import catalog
 from ingest.catalog import load_city
 
 COLOSSEO = "osm:relation/1834818"
@@ -93,3 +94,47 @@ def test_the_model_gets_the_other_names_of_each_stop():
     stops = {stop["place_id"]: stop for day in sent["days"] for stop in day["stops"]}
     assert stops[COLOSSEO]["also"] == ["Colosseum", "Coliseum"]
     assert any("also" not in stop for stop in stops.values())
+
+
+@pytest.mark.parametrize("guess", ["Vatican Museums", "Musei Vaticani", "St Peter's Basilica"])
+def test_the_model_does_not_choose_which_vatican(guess):
+    with pytest.raises(Question) as asked:
+        _find(guess, "add the Vatican on day 2", load_city("Rome"), EMPTY)
+    assert "St Peter's Basilica" in str(asked.value)
+    assert "Vatican Museums" in str(asked.value)
+
+
+@pytest.mark.parametrize(
+    ("model_says", "answer", "place"),
+    [
+        ("the Vatican", "the museums", "osm:way/112137587"),
+        ("Musei Vaticani", "the museums", "osm:way/112137587"),
+        ("St Peter's Basilica", "the basilica", "osm:way/244159210"),
+        ("the Vatican", "St Peter's", "osm:way/244159210"),
+    ],
+)
+def test_the_answer_settles_which_vatican(model_says, answer, place):
+    said = f"add the Vatican on day 2 {answer}"
+    assert _find(model_says, said, load_city("Rome"), EMPTY) == [place]
+
+
+@pytest.mark.parametrize(
+    ("city", "said", "name"),
+    [
+        ("Rome", "Trevi", "Fontana di Trevi"),  # also a neighborhood
+        ("Paris", "Invalides", "Hôtel des Invalides"),  # also a neighborhood
+        ("Barcelona", "MACBA", "Museu d'Art Contemporani de Barcelona"),  # also a bar
+    ],
+)
+def test_the_famous_place_is_meant_when_a_small_one_has_the_same_name(city, said, name):
+    data = load_city(city)
+    [found] = _find(said, f"add {said}", data, EMPTY)
+    assert {p["id"]: p["name"] for p in data.places}[found] == name
+
+
+def test_the_model_gets_the_names_right_after_a_server_restart(say):  # noqa: F811
+    trip = plan()
+    catalog._OTHER_NAMES.clear()  # a new process has loaded no city yet
+    catalog._load.cache_clear()
+    say(trip, call("cannot_do"), message="remove the Colosseum")
+    assert "Coliseum" in say.llm.calls[0]["messages"][1]["content"]

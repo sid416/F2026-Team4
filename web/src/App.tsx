@@ -259,15 +259,19 @@ export function App() {
   // The settings the form should show after the chat changed one of them.
   const [changedProfile, setChangedProfile] = useState<TravelerProfile | null>(null);
 
+  // The trip on screen now, for an answer that comes back after another trip was opened.
+  const shownTrip = useRef<string | null>(null);
+  shownTrip.current = itinerary?.trip_id ?? null;
+
   // A plan the chat made, or the one its Undo brought back.
   function showChatPlan({ itinerary: plan, profile }: TripVersion) {
+    const newSettings = lastRequest !== null && !sameSettings(lastRequest.profile, profile);
+    // A trip in "My trips" keeps its settings too.
+    if (newSettings && user && savedIds.includes(plan.trip_id)) void saveTrip(user, plan, { ...lastRequest, profile });
     // The traveler may have opened another trip while this one was being changed.
-    setItinerary((current) => (current?.trip_id === plan.trip_id ? plan : current));
-    if (lastRequest && !sameSettings(lastRequest.profile, profile)) {
-      setChangedProfile(profile);
-      // A trip in "My trips" keeps its settings too.
-      if (user && savedIds.includes(plan.trip_id)) void saveTrip(user, plan, { ...lastRequest, profile });
-    }
+    if (shownTrip.current !== plan.trip_id) return;
+    setItinerary(plan);
+    if (newSettings) setChangedProfile(profile);
     setLastRequest((request) => request && { ...request, profile });
     const stops = new Set(plan.days.flatMap((day) => day.items.map((item) => item.place_id)));
     setRejected((ids) => ids.filter((id) => stops.has(id)));

@@ -13,7 +13,9 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install uv && uv sync --frozen && uv run python -m ranker.train
-    startCommand: uv run uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    # --no-proxy-headers: otherwise uvicorn may take the visitor's address from
+    # X-Forwarded-For, which a visitor can fake to get around the chat limit.
+    startCommand: uv run uvicorn api.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers
     healthCheckPath: /docs
     envVars:
       - key: PYTHON_VERSION

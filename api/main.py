@@ -389,6 +389,10 @@ def chat(
         raise HTTPException(status_code=429, detail=too_many)
     categories = list(load_categories()["categories"])
     try:
+        trip_chat.city_of(trip["request"])  # loads the English names of its stops
+    except CityNotAvailable as exc:
+        raise _city_errors(exc) from exc
+    try:
         calls = choose_tool(text, earlier, trip, categories, llm)
     except LLMUnavailable:
         raise  # 503, see llm_unavailable

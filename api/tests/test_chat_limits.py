@@ -10,7 +10,7 @@ from ai import get_llm
 from ai.tests.fakes import FakeToolLLM
 from api import main
 from api.main import app
-from api.tests.test_trip_chat import plan, saved
+from api.tests.test_trip_chat import ROOT, plan, saved
 from api.trip_chat import ChatLimits, client_ip
 
 HOUR = 3600
@@ -142,3 +142,11 @@ def test_messages_that_never_reach_the_model_are_not_counted(send):
     for _ in range(30):
         assert send({"trip_id": "nope"}).status_code == 404
     assert send(trip).status_code == 200
+
+
+def test_the_deployed_server_does_not_take_the_address_from_x_forwarded_for():
+    """By default uvicorn puts X-Forwarded-For into request.client for senders it trusts,
+    before our code runs (TestClient skips uvicorn)."""
+    blueprint = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    [start] = [line for line in blueprint.splitlines() if "uvicorn api.main:app" in line]
+    assert "--no-proxy-headers" in start
