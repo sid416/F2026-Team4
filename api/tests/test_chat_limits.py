@@ -125,6 +125,30 @@ def test_a_faked_x_forwarded_for_does_not_get_around_the_limit(monkeypatch, send
     assert "from your connection" in resp.json()["detail"]
 
 
+def test_two_visitors_behind_renders_proxy_have_separate_limits(monkeypatch, send):
+    """On Render every request comes from the proxy's address. The visitor's own address is
+    in CF-Connecting-IP, so one busy visitor must not block the next one."""
+    monkeypatch.setenv("RENDER", "true")
+    proxy = TestClient(app, client=("10.0.0.1", 50000))
+
+    def visit(visitor, trip):
+        send.llm = FakeToolLLM([])
+        app.dependency_overrides[get_llm] = lambda: send.llm
+        return proxy.post(
+            f"/trips/{trip['trip_id']}/chat",
+            json={"message": "hello"},
+            headers={"CF-Connecting-IP": visitor, "X-Forwarded-For": f"{visitor}, 10.0.0.1"},
+        )
+
+    for visitor in ("203.0.113.7", "198.51.100.4"):
+        trips = [plan() for _ in range(5)]  # four messages each: no limit per trip is reached
+        for n in range(20):
+            assert visit(visitor, trips[n % 5]).status_code == 200
+        blocked = visit(visitor, plan())
+        assert blocked.status_code == 429
+        assert "from your connection" in blocked.json()["detail"]
+
+
 def test_the_endpoint_answers_429_and_does_not_ask_the_model(send, now):
     trip = plan()
     for _ in range(20):
