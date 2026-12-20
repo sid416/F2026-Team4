@@ -217,17 +217,10 @@
         "remove_stop",
         "ask"
       ],
-      "calls": [
-        {
-          "tool": "ask",
-          "arguments": {
-            "topic": "place"
-          }
-        }
-      ],
-      "as_expected": true,
-      "status": "question",
-      "reply": "What kind of place? For example a museum, a park or dinner.",
+      "calls": [],
+      "as_expected": false,
+      "status": "unchanged",
+      "reply": "I didn't understand that as a change to this trip, so nothing changed. Try \"day 2 is too tiring\", or \"remove\" and the name of a stop.",
       "error": null,
       "trip": [
         [
@@ -523,10 +516,15 @@
       "expected": [
         "cannot_do"
       ],
-      "calls": [],
-      "as_expected": false,
+      "calls": [
+        {
+          "tool": "cannot_do",
+          "arguments": {}
+        }
+      ],
+      "as_expected": true,
       "status": "unchanged",
-      "reply": "I didn't understand that as a change to this trip, so nothing changed. Try \"day 2 is too tiring\", or \"remove\" and the name of a stop.",
+      "reply": "I can't do that. I can make a day lighter, remove a stop, add a place, or change the pace, the longest walk, the budget, or when your days start and end.",
       "error": null,
       "trip": [
         [
