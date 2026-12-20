@@ -23,7 +23,7 @@ from starlette.requests import Request
 
 from ai.trip_tools import MEALS, PACES
 from api.contracts import load_categories, load_schema, validate
-from ingest.catalog import load_city, travel_legs
+from ingest.catalog import load_city, other_names, travel_legs
 from optimizer.constraints import to_minutes
 from optimizer.lighten import MIN_STOPS, stops_to_drop
 from optimizer.scheduler import (
@@ -199,31 +199,45 @@ def lighten(trip: dict[str, Any], date: str, replan_day: Callable[..., Version])
 
 
 def _plain(text: str) -> str:
-    """Lower case, without accents or punctuation, with a space around every word."""
+    """Lower case, without accents, punctuation or a first "the", with a space around every
+    word. "Sacré-Cœur" and "sacre coeur" come out the same."""
     letters = unicodedata.normalize("NFKD", text.casefold())
     kept = "".join(c for c in letters if not unicodedata.combining(c))
-    words = " ".join(re.findall(r"[^\W_]+", kept))
+    kept = kept.replace("œ", "oe").replace("æ", "ae")
+    words = " ".join(re.findall(r"[^\W_]+", kept)).removeprefix("the ")
     return f" {words} "
 
 
 def _find(name: str, said: str, city, itinerary: dict[str, Any]) -> list[str]:
-    """Ids of the places in the city's data with the name the traveler wrote."""
-    wanted = _plain(name)
-    if not wanted.strip() or wanted not in _plain(said):
-        raise Refused(NOT_UNDERSTOOD)  # the model made the name up
+    """Ids of the places the traveler means: the local name on the map, or an English or
+    common one (names.json). The whole name counts before a part of one."""
+    wanted, written = _plain(name), _plain(said)
+    if not wanted.strip():
+        raise Refused(NOT_UNDERSTOOD)
+    names_of = {
+        place["id"]: [_plain(known) for known in (place["name"], *other_names(place["id"]))]
+        for place in city.places
+    }
     sights = [place for place in city.places if not is_not_a_sight(place)]
-    found = [place for place in sights if _plain(place["name"]) == wanted] or [
-        place for place in sights if wanted in _plain(place["name"])
-    ]
+    found = [place for place in sights if wanted in names_of[place["id"]]]
+    if wanted not in written:
+        # The model may translate what they wrote ("Colosseum" -> "Colosseo"). Any other name
+        # is made up.
+        found = [p for p in found if any(known in written for known in names_of[p["id"]])]
+        if not found:
+            raise Refused(NOT_UNDERSTOOD)
+    found = found or [p for p in sights if any(wanted in known for known in names_of[p["id"]])]
     if not found:
         raise Refused(
             f'I couldn\'t find "{name.strip()}" in this city\'s places, so nothing changed. '
-            "Most names are in the local language, like on the map."
+            'Try the name on the map, or a kind of place such as "a museum".'
         )
     found.sort(key=lambda place: (-float(place.get("popularity", 0.0)), place["id"]))
     names = list(dict.fromkeys(place["name"] for place in found))
     if len(names) > 1:
-        raise Question(f"Which one do you mean: {', '.join(names[:3])}?")
+        english = {place["name"]: other_names(place["id"])[:1] for place in reversed(found)}
+        shown = [f"{n} ({english[n][0]})" if english[n] else n for n in names[:3]]
+        raise Question(f"Which one do you mean: {', '.join(shown[:-1])} or {shown[-1]}?")
     day_of = {i["place_id"]: n for n, d in enumerate(itinerary["days"], 1) for i in d["items"]}
     # Two places can share a name (the Colosseo and a cafe): they mean the famous one.
     if found[0]["id"] in day_of:

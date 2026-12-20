@@ -1,0 +1,95 @@
+"""Places found by their English and common names, in the saved Rome and Paris data."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from ai.tests.fakes import call
+from ai.trip_tools import trip_messages
+from api.tests.test_trip_chat import DAY_2, ROOT, ids, plan, saved, say  # noqa: F401
+from api.trip_chat import Question, Refused, _find
+from ingest.catalog import load_city
+
+COLOSSEO = "osm:relation/1834818"
+EMPTY = {"days": []}
+
+
+@pytest.mark.parametrize(
+    ("city", "said", "place"),
+    [
+        ("Rome", "Colosseum", "Colosseo"),
+        ("Rome", "the colosseum", "Colosseo"),
+        ("Rome", "Trevi Fountain", "Fontana di Trevi"),
+        ("Rome", "St. Peter's Basilica", "Basilica di San Pietro"),
+        ("Rome", "Vatican Museums", "Musei Vaticani"),
+        ("Rome", "Roman Forum", "Forum Romanum"),
+        ("Rome", "Spanish Steps", "Scalinata della Trinità dei Monti"),
+        ("Rome", "Colosseo", "Colosseo"),  # local names still work
+        ("Paris", "Eiffel Tower", "Tour Eiffel"),
+        ("Paris", "the Louvre", "Musée du Louvre"),
+        ("Paris", "Notre Dame", "Cathédrale Notre-Dame de Paris"),
+        ("Paris", "Sacre Coeur", "Basilique du Sacré-Cœur"),
+        ("Paris", "Luxembourg Gardens", "Jardin du Luxembourg"),
+    ],
+)
+def test_found_by_english_name(city, said, place):
+    data = load_city(city)
+    found = _find(said, f"add {said} on day 1", data, EMPTY)
+    assert {p["id"]: p["name"] for p in data.places}[found[0]] == place
+
+
+def test_the_vatican_asks_which_one():
+    with pytest.raises(Question) as asked:
+        _find("the Vatican", "add the Vatican on day 2", load_city("Rome"), EMPTY)
+    assert "Basilica di San Pietro" in str(asked.value)
+    assert "Musei Vaticani" in str(asked.value)
+    assert "Souvenir" not in str(asked.value)
+
+
+def test_add_the_vatican_asks_st_peters_or_the_museums(say):  # noqa: F811
+    trip = plan()
+    body = say(
+        trip, call("add_place", date=DAY_2, name="the Vatican"), message="add the Vatican on day 2"
+    ).json()
+    assert body == {
+        "status": "question",
+        "message": "Which one do you mean: Basilica di San Pietro (St Peter's Basilica) or "
+        "Musei Vaticani (Vatican Museums)?",
+    }
+    assert saved(trip) == trip
+
+
+def test_the_answer_to_which_one_is_understood():
+    """"add the Vatican" ... "the museums": the model puts the two together."""
+    found = _find(
+        "Vatican Museums", "add the Vatican on day 2 the museums", load_city("Rome"), EMPTY
+    )
+    assert found == ["osm:way/112137587"]
+
+
+def test_a_name_the_model_translated_is_accepted():
+    assert _find("Colosseo", "add the Colosseum", load_city("Rome"), EMPTY) == [COLOSSEO]
+
+
+def test_a_name_the_model_made_up_is_still_refused():
+    with pytest.raises(Refused, match="didn't understand"):
+        _find("Colosseo", "add something old", load_city("Rome"), EMPTY)
+
+
+def test_a_stop_already_planned_is_found_by_its_english_name():
+    planned = {"days": [{"items": [{"place_id": COLOSSEO}]}]}
+    with pytest.raises(Refused, match="^Colosseo is already on Day 1.$"):
+        _find("Colosseum", "add the colosseum on day 1", load_city("Rome"), planned)
+
+
+def test_the_model_gets_the_other_names_of_each_stop():
+    trip = plan()
+    assert COLOSSEO in ids(trip, 1) + ids(trip, 2)
+    profile = json.loads((ROOT / "fixtures" / "sample.profile.json").read_text())
+    messages = trip_messages("x", "", {"itinerary": trip, "request": {"profile": profile}})
+    sent = json.loads(messages[1]["content"])
+    stops = {stop["place_id"]: stop for day in sent["days"] for stop in day["stops"]}
+    assert stops[COLOSSEO]["also"] == ["Colosseum", "Coliseum"]
+    assert any("also" not in stop for stop in stops.values())

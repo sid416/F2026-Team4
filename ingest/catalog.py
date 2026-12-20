@@ -284,11 +284,19 @@ def fetch_live(name: str) -> Path:
 _STOP_WALKS: dict[str, float] = {}
 # {"text", "source"} per loaded place id: what the place is (see describe.py).
 _DESCRIPTIONS: dict[str, dict] = {}
+# English and common names per loaded place id ("Colosseo": Colosseum), from the city's
+# names.json. Written and checked by hand, for the sights travelers ask for.
+_OTHER_NAMES: dict[str, list[str]] = {}
 
 
 def description_of(place_id: str) -> dict | None:
     """{"text", "source"} for a loaded place, or None when its city has no descriptions."""
     return _DESCRIPTIONS.get(place_id)
+
+
+def other_names(place_id: str) -> list[str]:
+    """English and common names of a loaded place, the usual one first; often none."""
+    return _OTHER_NAMES.get(place_id, [])
 
 
 @lru_cache(maxsize=16)
@@ -313,6 +321,9 @@ def _load(source: str, path: Path, mtime: float) -> CityData:
             if about.get("source") == "wikipedia":  # saved before brackets were cleaned
                 about = {**about, "text": without_pronunciation(about["text"])}
             _DESCRIPTIONS[pid] = about
+    names_file = path / "names.json"
+    if names_file.exists():
+        _OTHER_NAMES.update(_read_json(names_file))
     destination = _read_json(path / "destination.json")
     meta = _read_json(path / "city.json") if (path / "city.json").exists() else {}
     country_name = meta.get("country_name", "")

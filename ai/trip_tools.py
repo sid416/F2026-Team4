@@ -13,6 +13,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from ai.llm import LLM, ToolCall
+from ingest.catalog import other_names
 
 SYSTEM_PROMPT = """You help a traveler change a trip that is already planned. You never plan \
 anything yourself: you choose the one tool that does what the traveler asked, and the planner \
@@ -118,7 +119,11 @@ def trip_messages(message: str, earlier: str, trip: dict[str, Any]) -> list[dict
                 "day": number,
                 "date": day["date"],
                 "stops": [
-                    {"place_id": item["place_id"], "name": item.get("name", "")}
+                    {
+                        "place_id": item["place_id"],
+                        "name": item.get("name", ""),
+                        **({"also": also} if (also := other_names(item["place_id"])) else {}),
+                    }
                     for item in day["items"]
                 ],
             }

@@ -1,0 +1,22 @@
+{
+  "osm:way/518071791": ["Brandenburg Gate"],
+  "osm:relation/2201742": ["Reichstag", "Reichstag Building"],
+  "osm:node/2432753840": ["Reichstag Dome"],
+  "osm:way/313670734": ["Berlin Cathedral"],
+  "osm:way/556435241": ["TV Tower", "Berlin TV Tower", "Television Tower"],
+  "osm:way/330840129": ["Museum Island"],
+  "osm:way/172234733": ["Holocaust Memorial", "Memorial to the Murdered Jews of Europe"],
+  "osm:way/718035022": ["Victory Column"],
+  "osm:node/13277221839": ["Berlin Wall"],
+  "osm:way/24368681": ["Topography of Terror"],
+  "osm:way/1034456118": ["Bellevue Palace"],
+  "osm:node/3203167561": ["German Historical Museum"],
+  "osm:node/538692583": ["Natural History Museum"],
+  "osm:way/302942554": ["Jewish Museum"],
+  "osm:way/31622818": ["German Museum of Technology", "Technology Museum"],
+  "osm:node/3749451170": ["Spy Museum", "German Spy Museum"],
+  "osm:relation/2198410": ["Kaiser Wilhelm Memorial Church", "Memorial Church"],
+  "osm:way/24054915": ["New Synagogue"],
+  "osm:way/417529567": ["World Clock"],
+  "osm:relation/4211905": ["Red Town Hall", "Red City Hall"]
+}
