@@ -34,16 +34,20 @@ Read this first. It sums up a long earlier session (December 2026) so the next o
   - API: `uv run uvicorn api.main:app --reload --port 8000`
   - Website: `cd web; npm install; npm run dev` → http://localhost:5173
 - **Tests:**
-  - Backend: `uv run pytest -q` (815 pass; 6 Postgres-only tests skip without a database). The API tests ignore a local `models/ranker.txt`, so they plan the same trips everywhere.
+  - Backend: `uv run pytest -q` (824 pass; 6 Postgres-only tests skip without a database). The API tests ignore a local `models/ranker.txt`, so they plan the same trips everywhere.
   - Frontend: `cd web; npx vitest run` (143 pass). Type check: `npm run typecheck`. Lint: `uv run ruff check .`
   - End to end: `cd web; npm run e2e` (8 pass). First time only: `npx playwright install chromium`. It starts its own API and website on ports 8010 and 5183 with a temporary database, plans Rome, and needs no outside network. A failed test leaves a trace in `web/test-results/`; don't pass `--trace`, it overrides that setting.
 
-## State of the fork (main = `b5ca9e0`)
+## State of the fork (December 25, 2026)
 
 Newest first.
 
 | Commit | What |
 |---|---|
+| Newest | Central Park, the Met and MoMA are in the saved New York data (`data/cities/new-york`), added from OpenStreetMap because the saved area stops just above Times Square. The museums use their weekly hours, so the Met is never planned on a Wednesday; days they close for a holiday aren't known, and their prices are estimates. Saving New York again (`ingest.save_city`) drops the three, and `api/tests/test_destinations.py` then fails |
+| `4e75726` | "Nis, Serbia" finds Niš: `geocode()` asks Nominatim for 10 results, and when the first is only a part of a city it takes the most important one (`_best` in `ingest/geocode.py`) |
+| `4b0f89b` | A trip says why it has empty days: too few places, or none that fits (`_empty_days_note` in `optimizer/scheduler.py`) |
+| `d7f6726` | #17: change a trip by chat (see below) |
 | `b5ca9e0` | Itinerary page polish: stop cards, reason tags, larger day header (screen only, not print) |
 | `dfbe5b8` | #15, finished: Playwright end-to-end tests (`web/e2e/`), and GitHub Actions runs on every branch |
 | `58a7436` | #16: measured comparison of Wanderwise and a plain LLM plan across 8 cities, in `docs/comparison.md`. Run it with `uv run python -m optimizer.compare_llm`; the answers are saved, so it needs no key |
@@ -59,9 +63,7 @@ Newest first.
 | `532b2e1` | Postgres trip storage: `api/trips.py` `PostgresTripStore`, used when `DATABASE_URL` is set, SQLite otherwise. CI starts a Postgres service and sets `TEST_DATABASE_URL` |
 | `037db8c` | Geoapify places source (`ingest/geoapify.py`), used when `GEOAPIFY_API_KEY` is set, with Overpass as fallback. Key sent in the `x-api-key` header; at most 500 places per category; a new big city costs about 250–800 of the 3,000 free daily credits |
 
-### On branch `trip-chat-finish`: #17, change a trip by chat (finished, for Sid to merge)
-
-The branch is `trip-chat` rebased onto `b5ca9e0`, plus the limits, the English names and the real-model check. It replaces `trip-chat`.
+### #17, change a trip by chat (merged)
 
 - **How it works:** `POST /trips/{id}/chat` gives the message to Groq, which only chooses one tool (`ai/trip_tools.py`). The server checks every argument, the planner makes the change, and the reply is written from the difference between the two plans (`api/trip_chat.py`). No text from the model is ever shown.
 - **Tools:** `lighten_day` (rules in `optimizer/lighten.py`), `remove_stop`, `add_place`, `change_setting`, `ask`, `several_changes`, `cannot_do`. One change per message: `several_changes` is how the model says there was more, because gpt-oss makes one call at a time.
@@ -104,9 +106,13 @@ The branch is `trip-chat` rebased onto `b5ca9e0`, plus the limits, the English n
 
 ## To do (recommended order)
 
-1. **#17** Chat to edit a trip: finished on `trip-chat-finish` (see above). Sid merges it, then tries one message on the live site.
-2. Smaller items:
-   - Missing famous places in saved data (Central Park, the Met, MoMA, Casa Batlló, Meiji Shrine)
+1. **#17** Chat to edit a trip: merged. Sid tries one message on the live site.
+2. Small places go to the wrong country when Nominatim can't be used, as on Render: Photon, asked only for cities (`layer=city`), answers "Lis, Serbia" with a village in Lithuania (seen from Sid's PC, not yet tried on the live site). Without that filter it does find Lis.
+3. Smaller items:
+   - Missing famous places in saved data (Casa Batlló, Meiji Shrine)
+   - "Nis" without the country finds Nice, France, unless Niš is picked from the suggestions. Taking the exact name instead would send Canton (China) to Canton, Ohio
+   - A typed city (not picked from the suggestions) keeps the budget in euros, so the budget isn't applied; and the Destination box starts with "Lisbon" already in it
+   - On Windows, the API crashes when it prints a place name the console can't show (Cyrillic, for example), and the website says it can't reach the server
    - #6 desktop re-plan drops stops marked for removal (check it still happens)
    - #9 Wikipedia slowness
    - #10 cap Geoapify categories to save credits
