@@ -348,6 +348,26 @@ def _refresh_hours_reason(before: dict[str, Any], after: dict[str, Any]) -> None
     after["reasons"] = ([hours] if hours else []) + rest
 
 
+def _empty_days_note(empty: list[int], placed: int, city: str, *, places_left: bool) -> str:
+    """Why these days (1 = the first day) have no stops."""
+    numbers = [str(n) for n in empty]
+    days = (
+        f"Days {', '.join(numbers[:-1])} and {numbers[-1]}"
+        if len(numbers) > 1
+        else f"Day {numbers[0]}"
+    )
+    if places_left:
+        return (
+            f"Nothing is planned on {days}: the places left are closed, too far or over budget, "
+            "or don't fit the hours you chose."
+        )
+    found = "1 place" if placed == 1 else f"{placed} places"
+    return (
+        f"We only found {found} in {city} that {'matches' if placed == 1 else 'match'} this trip, "
+        f"so nothing is planned on {days}. A shorter trip or a bigger town nearby may work better."
+    )
+
+
 def schedule(
     places: list[dict[str, Any]],
     profile: dict[str, Any],
@@ -840,6 +860,19 @@ def schedule(
         days_out.append(day_out)
 
     placed = sum(len(day["items"]) for day in days_out)
+
+    # An empty day looks like a mistake unless the plan says why (a trip with no stops at all
+    # has its own warning below).
+    empty = [n for n, day in enumerate(days_out, start=1) if not day["items"]]
+    if placed and empty:
+        warnings.append(
+            _empty_days_note(
+                empty,
+                placed,
+                destination["name"],
+                places_left=any(place["id"] not in used for place in candidates),
+            )
+        )
 
     # Say plainly when a place the traveler picked could not go in.
     names = {place["id"]: place["name"] for place in places}

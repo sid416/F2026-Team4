@@ -854,3 +854,38 @@ def test_the_afternoon_is_filled_until_dinner():
     ]
     assert any(i["start"] >= "19:00" and i["place_id"].startswith("r") for i in items)
     assert max(gaps) <= 120, "free time, travel and rest between two stops"
+
+
+# ---- days with nothing on them -----------------------------------------------------------
+
+THREE_DAYS = ["2026-10-19", "2026-10-20", "2026-10-21"]
+
+
+def test_a_place_too_small_for_the_trip_says_why_days_are_empty():
+    result = run([make_place("fort")], dates=THREE_DAYS)
+
+    assert [len(day["items"]) for day in result["days"]] == [1, 0, 0]
+    assert result["warnings"][0] == (
+        "We only found 1 place in Lisbon that matches this trip, so nothing is planned on "
+        "Days 2 and 3. A shorter trip or a bigger town nearby may work better."
+    )
+
+
+def test_an_empty_day_with_places_left_does_not_blame_the_town():
+    # Both museums open only on Monday; the budget pays for just one of them.
+    monday = {**{day: None for day in HOURS}, "mon": [["09:00", "18:00"]], "confidence": "known"}
+    places = [make_place("a", cost=60, hours=monday), make_place("b", cost=60, hours=monday)]
+    result = run(places, dates=THREE_DAYS[:2])
+
+    assert [len(day["items"]) for day in result["days"]] == [1, 0]
+    assert result["warnings"][0] == (
+        "Nothing is planned on Day 2: the places left are closed, too far or over budget, "
+        "or don't fit the hours you chose."
+    )
+
+
+def test_no_note_about_empty_days_when_every_day_has_a_stop():
+    result = run([make_place(str(n), cost=0, duration=240) for n in range(3)], dates=THREE_DAYS)
+
+    assert all(day["items"] for day in result["days"])
+    assert not any("nothing is planned" in w.lower() for w in result["warnings"])
