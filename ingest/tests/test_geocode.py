@@ -206,3 +206,50 @@ def test_why_names_the_refusal():
 
     assert why(requests.HTTPError("x", response=_Refused())) == "HTTP 403"
     assert why(requests.ConnectionError("offline")) == "ConnectionError"
+
+
+# ---- A part of a city is not the city (Nominatim's real answers, Dec 2026) ----------------
+
+
+def _hit(name, kind, importance, lat, lon, code):
+    return {
+        "name": name,
+        "addresstype": kind,
+        "importance": importance,
+        "lat": str(lat),
+        "lon": str(lon),
+        "boundingbox": [str(lat - 0.03), str(lat + 0.03), str(lon - 0.05), str(lon + 0.05)],
+        "address": {"country_code": code},
+        "display_name": name,
+    }
+
+
+def _nominatim_with(hits):
+    """Nominatim, which sends back no more results than it was asked for."""
+
+    def get(url, params, headers, timeout):
+        return _fake_get(hits[: params["limit"]])()
+
+    return get
+
+
+def test_nis_is_the_city_not_one_of_its_neighbourhoods(tmp_path):
+    hits = [
+        _hit("Ниш (Медијана)", "neighbourhood", 0.48, 43.3163, 21.9212, "rs"),
+        _hit("Ниш (Палилула)", "suburb", 0.38, 43.3084, 21.8953, "rs"),
+        _hit("Niš", "city", 0.64, 43.3211, 21.8959, "rs"),
+        _hit("Ниш", "hamlet", 0.13, 44.5, 20.5, "rs"),
+    ]
+    geo = geocode("Nis, Serbia", tmp_path, get=_nominatim_with(hits))
+
+    assert (geo.name, geo.kind) == ("Niš", "city")
+
+
+def test_brooklyn_is_still_the_famous_one_not_a_village(tmp_path):
+    hits = [
+        _hit("Brooklyn", "suburb", 0.74, 40.6526, -73.9497, "us"),
+        _hit("Brooklyn", "village", 0.46, 41.4398, -81.7354, "us"),
+    ]
+    geo = geocode("Brooklyn", tmp_path, get=_nominatim_with(hits))
+
+    assert geo.kind == "suburb"

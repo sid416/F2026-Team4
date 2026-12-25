@@ -36,6 +36,10 @@ USER_AGENT = os.environ.get(
 DEFAULT_MAX_SPAN_KM = 80.0
 _KM_PER_DEG_LAT = 111.32
 
+# How many matches to ask Nominatim for, and the kinds that are only a part of a city.
+RESULTS = 10
+PART_OF_A_CITY = {"neighbourhood", "quarter", "suburb", "city_district", "borough"}
+
 
 class GeocodeError(RuntimeError):
     """Raised when a destination cannot be geocoded or validated."""
@@ -113,7 +117,7 @@ def geocode(
     # Settlements only: without it "newyork" matched a shop called NEWYORK in Tokyo. The
     # open search is only used to tell a traveler that "japan" is a country.
     feature = {"featureType": "settlement"} if settlements_only else {}
-    key = {"query": query.strip().lower(), **feature}
+    key = {"query": query.strip().lower(), "limit": RESULTS, **feature}
     file_name = "geocode.json" if settlements_only else "geocode_any.json"
     path = Path(cache_dir) / slugify(query) / file_name
     wrapper = None if refresh else load_cached(path, key)
@@ -131,7 +135,7 @@ def geocode(
     if not results:
         raise GeocodeError(f"No geocoding result for {query!r}. Try 'City, Country'.")
 
-    r = results[0]
+    r = _best(results)
     south, north, west, east = (float(value) for value in r["boundingbox"])
 
     # Pass max_span_km=None to disable the area-size restriction.
@@ -158,6 +162,17 @@ def geocode(
     )
 
 
+def _best(results: list[dict]) -> dict:
+    """The first match, unless it is only a part of a city: then the most important match.
+
+    "Nis, Serbia" finds a neighbourhood of Niš before Niš itself. Brooklyn, more important
+    than any town of that name, stays Brooklyn.
+    """
+    if results[0].get("addresstype") in PART_OF_A_CITY:
+        return max(results, key=lambda r: r.get("importance") or 0.0)
+    return results[0]
+
+
 def why(err: Exception) -> str:
     """A few words on why a request failed: "HTTP 403", "HTTP 429", "ConnectionError"..."""
     response = getattr(err, "response", None)
@@ -169,7 +184,7 @@ def why(err: Exception) -> str:
 def _nominatim(query: str, get, feature: dict) -> list[dict]:
     resp = get(
         NOMINATIM_URL,
-        params={"q": query, "format": "jsonv2", "addressdetails": 1, "limit": 1, **feature},
+        params={"q": query, "format": "jsonv2", "addressdetails": 1, "limit": RESULTS, **feature},
         headers={"User-Agent": USER_AGENT, "Accept-Language": "en"},
         timeout=30,
     )
