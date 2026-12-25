@@ -85,3 +85,52 @@ def test_fixture_city_warns_that_it_is_sample_data():
     resp = client.post("/plan", json=_body({"name": "Lisbon"}))
 
     assert any("sample file" in w for w in resp.json()["warnings"])
+
+
+# ---- New York's famous places north of Times Square ----------------------------------------
+
+CENTRAL_PARK = "osm:way/427818536"
+THE_MET = "osm:relation/3698894"
+MOMA = "osm:way/278346578"
+# What the website's form starts with (web/src/preferences.ts).
+FORM_INTERESTS = {"food": 1.0, "history": 1.0, "art": 0.5, "architecture": 0.5, "nature": 0.5}
+
+
+def _plan_new_york(start: str, end: str, *, interests: dict = FORM_INTERESTS, accepted=()) -> dict:
+    body = _body({"name": "New York"})
+    body["start_date"], body["end_date"] = start, end
+    body["profile"]["budget"] = {"total": 1500, "currency": "USD"}
+    body["profile"]["interests"] = interests
+    body["profile"]["feedback"] = {"accepted": list(accepted), "rejected": []}
+    resp = client.post("/plan", json=body)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_new_york_has_central_park_the_met_and_moma():
+    places = {p["id"]: p for p in catalog.load_places("New York")}
+
+    assert places[CENTRAL_PARK]["categories"] == ["park"]
+    assert places[THE_MET]["categories"] == ["museum"]
+    assert places[MOMA]["categories"] == ["museum"]
+
+
+def test_a_new_york_trip_visits_central_park():
+    itinerary = _plan_new_york("2027-04-06", "2027-04-08")
+
+    assert CENTRAL_PARK in _scheduled_ids(itinerary)
+
+
+def test_an_art_lover_gets_the_met_and_moma():
+    art = {"art": 1.0, "food": 0.5, "history": 0.5}
+    itinerary = _plan_new_york("2027-04-06", "2027-04-08", interests=art)
+
+    assert {THE_MET, MOMA} <= set(_scheduled_ids(itinerary))
+
+
+def test_the_met_is_planned_on_a_tuesday_but_not_on_a_wednesday_when_it_is_closed():
+    tuesday = _plan_new_york("2027-04-06", "2027-04-06", accepted=[THE_MET])
+    wednesday = _plan_new_york("2027-04-07", "2027-04-07", accepted=[THE_MET])
+
+    assert THE_MET in _scheduled_ids(tuesday)
+    assert THE_MET not in _scheduled_ids(wednesday)
